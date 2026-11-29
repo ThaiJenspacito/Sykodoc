@@ -1,0 +1,6 @@
+{
+  "name": "Sykodoc",
+  "description": "Ruhige, vertrauenswürdige Webanwendung für Charakteranalyse, Sykobot-Interview mit Spracheingabe und Echtzeit-Live-Talk.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

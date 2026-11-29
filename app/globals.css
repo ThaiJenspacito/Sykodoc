@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --background: #f6f7f5;
+  --foreground: #1c2422;
+  --surface: rgba(255, 255, 255, 0.78);
+  --surface-strong: rgba(255, 255, 255, 0.88);
+  --border-subtle: rgba(28, 36, 34, 0.1);
+  --primary: #2c4a43;
+  --primary-hover: #213833;
+  --primary-foreground: #f8faf9;
+  --muted: #54625e;
+  --accent-soft: #e6ece9;
+}
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-ibm-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  min-height: 100dvh;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle mineral alabaster-sage backdrop so glassmorphism surfaces have gentle depth without noise */
+.sykodoc-canvas {
+  background-color: #f6f7f5;
+  background-image:
+    radial-gradient(ellipse 75% 55% at 12% 8%, rgba(206, 220, 214, 0.45), transparent 65%),
+    radial-gradient(ellipse 65% 50% at 88% 18%, rgba(226, 232, 224, 0.5), transparent 62%),
+    radial-gradient(ellipse 70% 60% at 50% 95%, rgba(214, 224, 219, 0.35), transparent 68%);
+}
+
+/* High-legibility subtle frosted glass — single elevation, crisp hairline border */
+.glass-panel {
+  background-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(28, 36, 34, 0.09);
+  box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 12px 32px -16px rgba(28, 36, 34, 0.08);
+}
+
+.glass-nav {
+  background-color: rgba(246, 247, 245, 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: rgba(28, 36, 34, 0.08);
+}
+
+/* Accessible focus rings for keyboard navigation */
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid #2c4a43;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
