@@ -14,15 +14,14 @@ import {
   ShieldCheck,
   MessageSquare,
   AlertCircle,
-  Volume2,
 } from 'lucide-react';
 import {
   RealtimeVoiceClient,
   type LiveTalkState,
   type LiveTalkTurnResponse,
-  type VoiceGender,
+  type VoiceProfile,
 } from '@/lib/realtime/voice-client';
-import { getInterviewLanguage, type UiLocale } from '@/lib/i18n/languages';
+import { getInterviewLanguage } from '@/lib/i18n/languages';
 import type { InterviewSession } from '@/lib/server/store';
 import type { TranslationKey } from '@/lib/i18n/dictionaries';
 import { useLocale } from '@/components/providers/locale-provider';
@@ -30,6 +29,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { LifeStagesBar } from '@/components/interview/life-stages-bar';
 import { ReportCard } from '@/components/interview/report-card';
 import { VoiceDictationField } from '@/components/dictation/voice-dictation-field';
+import { VoiceSelector } from '@/components/live-talk/voice-selector';
 
 interface LiveTalkStageProps {
   session: InterviewSession;
@@ -44,25 +44,6 @@ function formatDuration(seconds: number): string {
   return `${mins}:${secs}`;
 }
 
-const VOICE_LABELS: Record<
-  UiLocale,
-  { label: string; female: string; male: string }
-> = {
-  en: { label: 'Voice', female: 'Female', male: 'Male' },
-  de: { label: 'Stimme', female: 'Weiblich', male: 'Männlich' },
-  fr: { label: 'Voix', female: 'Féminine', male: 'Masculine' },
-  es: { label: 'Voz', female: 'Femenina', male: 'Masculina' },
-  it: { label: 'Voce', female: 'Femminile', male: 'Maschile' },
-  pt: { label: 'Voz', female: 'Feminina', male: 'Masculina' },
-  nl: { label: 'Stem', female: 'Vrouwelijk', male: 'Mannelijk' },
-  pl: { label: 'Głos', female: 'Żeński', male: 'Męski' },
-  ru: { label: 'Голос', female: 'Женский', male: 'Мужской' },
-  uk: { label: 'Голос', female: 'Жіночий', male: 'Чоловічий' },
-  tr: { label: 'Ses', female: 'Kadın', male: 'Erkek' },
-  th: { label: 'เสียง', female: 'ผู้หญิง', male: 'ผู้ชาย' },
-  ar: { label: 'الصوت', female: 'أنثوي', male: 'ذكري' },
-};
-
 export function LiveTalkStage({
   session,
   onSessionChange,
@@ -71,7 +52,7 @@ export function LiveTalkStage({
   const { authFetch } = useAuth();
 
   const [state, setState] = useState<LiveTalkState>('disconnected');
-  const [voiceGender, setVoiceGender] = useState<VoiceGender>('female');
+  const [voiceProfile, setVoiceProfile] = useState<VoiceProfile>('gentle_female');
   const [muted, setMuted] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -118,20 +99,20 @@ export function LiveTalkStage({
         onError: (msg) => setErrorMsg(msg),
       });
     }
-    clientRef.current.setVoiceGender(voiceGender);
+    clientRef.current.setVoiceProfile(voiceProfile);
     return clientRef.current;
-  }, [authFetch, voiceGender]);
+  }, [authFetch, voiceProfile]);
 
-  const handleVoiceChange = (next: VoiceGender) => {
-    setVoiceGender(next);
-    clientRef.current?.setVoiceGender(next);
+  const handleVoiceChange = (next: VoiceProfile) => {
+    setVoiceProfile(next);
+    clientRef.current?.setVoiceProfile(next);
   };
 
   const handleStart = async () => {
     setErrorMsg(null);
     setElapsedSeconds(0);
     const client = ensureClient();
-    client.setVoiceGender(voiceGender);
+    client.setVoiceProfile(voiceProfile);
     await client.start(session.token);
   };
 
@@ -227,49 +208,12 @@ export function LiveTalkStage({
           </div>
         </div>
 
-        {/* Ruhige Stimmauswahl: Weiblich / Männlich */}
-        <div className="w-full max-w-xl flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-[#1c2422]/10 bg-white/55 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-[#1c2422]">
-            <Volume2 className="h-4 w-4 text-[#2c4a43] shrink-0" aria-hidden="true" />
-            <span>{(VOICE_LABELS[locale] ?? VOICE_LABELS.en).label}</span>
-          </div>
-          <div
-            role="radiogroup"
-            aria-label={(VOICE_LABELS[locale] ?? VOICE_LABELS.en).label}
-            className="grid grid-cols-2 rounded-xl bg-[#1c2422]/[0.05] p-1 sm:w-64"
-          >
-            {(
-              [
-                {
-                  id: 'female',
-                  label: (VOICE_LABELS[locale] ?? VOICE_LABELS.en).female,
-                },
-                {
-                  id: 'male',
-                  label: (VOICE_LABELS[locale] ?? VOICE_LABELS.en).male,
-                },
-              ] as const
-            ).map((opt) => {
-              const selected = voiceGender === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => handleVoiceChange(opt.id)}
-                  className={`min-h-[44px] rounded-lg px-3 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    selected
-                      ? 'bg-[#2c4a43] text-[#f8faf9] shadow-xs'
-                      : 'text-[#54625e] hover:text-[#1c2422]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {/* Live-Talk Einstellungen: Radio-Button-Gruppe für Stimmauswahl */}
+        <VoiceSelector
+          value={voiceProfile}
+          onChange={handleVoiceChange}
+          locale={locale}
+        />
 
         {/* Ruhiger konzentrischer Atemring (nur transform & opacity) */}
         <div className="relative flex h-48 w-48 items-center justify-center sm:h-56 sm:w-56">

@@ -11,9 +11,12 @@ import {
   CheckCircle2,
   ShieldCheck,
   AlertCircle,
+  BarChart3,
+  FileDown,
 } from 'lucide-react';
 import { getInterviewLanguage } from '@/lib/i18n/languages';
 import type { InterviewSession, LifeStageProgress } from '@/lib/server/store';
+import { exportSessionToPdf } from '@/lib/export/session-pdf';
 import { useLocale } from '@/components/providers/locale-provider';
 import { SessionGuard, useAuth } from '@/components/providers/auth-provider';
 import { SiteHeader } from '@/components/layout/site-header';
@@ -23,6 +26,10 @@ import { LifeStagesBar } from '@/components/interview/life-stages-bar';
 import { ReportCard } from '@/components/interview/report-card';
 import { VoiceDictationField } from '@/components/dictation/voice-dictation-field';
 import { GoogleDriveBackupPanel } from '@/components/drive/google-drive-backup-panel';
+import {
+  JourneyProgressDashboard,
+  type JourneySessionOption,
+} from '@/components/analytics/journey-progress-dashboard';
 
 interface SessionSummary {
   token: string;
@@ -34,6 +41,10 @@ interface SessionSummary {
   reportStatus: string;
   fortschritt: LifeStageProgress[];
   messageCount: number;
+  turnWordCounts?: number[];
+  voiceTurns?: number;
+  dictationTurns?: number;
+  textTurns?: number;
   updatedAt: string;
 }
 
@@ -43,13 +54,15 @@ function ProtectedWorkspaceContent() {
   const router = useRouter();
 
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [section, setSection] = useState<'interview' | 'privacy'>(() => {
+  const [section, setSection] = useState<'interview' | 'journey' | 'privacy'>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('tab') === 'privacy') return 'privacy';
+      if (params.get('tab') === 'journey') return 'journey';
     }
     return 'interview';
   });
+  const [journeyToken, setJourneyToken] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [usedDictation, setUsedDictation] = useState(false);
   const [sending, setSending] = useState(false);
@@ -108,7 +121,7 @@ function ProtectedWorkspaceContent() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [activeSession?.messages.length, sending]);
 
-  const openExistingSession = async (token: string) => {
+  const openExistingSession = async (token: string, stayInSection = false) => {
     setSendError(null);
     try {
       const res = await authFetch(`/api/sessions/${token}`);
@@ -116,7 +129,9 @@ function ProtectedWorkspaceContent() {
       const data = (await res.json()) as { session?: InterviewSession };
       if (data.session) {
         setActiveSession(data.session);
-        setSection('interview');
+        if (!stayInSection) {
+          setSection('interview');
+        }
       }
     } catch {
       // Ignore transient error
@@ -289,23 +304,69 @@ function ProtectedWorkspaceContent() {
               <p className="text-xs leading-relaxed text-[#54625e]">
                 {t('auth.privacyBody')}
               </p>
-              <button
-                type="button"
-                onClick={() =>
-                  setSection(section === 'privacy' ? 'interview' : 'privacy')
-                }
-                className="text-xs font-medium text-[#2c4a43] hover:underline cursor-pointer"
-              >
-                {section === 'privacy'
-                  ? t('workspace.tabInterview')
-                  : t('nav.know')}
-              </button>
+              <div className="flex flex-col gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setJourneyToken(activeSession?.token ?? sessions[0]?.token ?? null);
+                    setSection(section === 'journey' ? 'interview' : 'journey');
+                  }}
+                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 text-xs font-medium transition-colors cursor-pointer ${
+                    section === 'journey'
+                      ? 'bg-[#2c4a43] text-[#f8faf9]'
+                      : 'border border-[#1c2422]/12 bg-white/75 text-[#1c2422] hover:bg-white'
+                  }`}
+                >
+                  <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Journey Dashboard</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSection(section === 'privacy' ? 'interview' : 'privacy')
+                  }
+                  className="text-left text-xs font-medium text-[#2c4a43] hover:underline cursor-pointer px-1"
+                >
+                  {section === 'privacy'
+                    ? t('workspace.tabInterview')
+                    : `${t('nav.know')} & Backup`}
+                </button>
+              </div>
             </div>
           </aside>
 
           {/* Hauptbereich */}
           <div className="min-w-0 space-y-6">
-            {section === 'privacy' ? (
+            {section === 'journey' ? (
+              <JourneyProgressDashboard
+                variant="workspace"
+                sessions={sessions.map((s): JourneySessionOption => {
+                  const full =
+                    activeSession && activeSession.token === s.token
+                      ? activeSession
+                      : null;
+                  return {
+                    token: s.token,
+                    name: s.name,
+                    interviewLang: s.interviewLang,
+                    status: s.status,
+                    fortschritt: full ? full.fortschritt : s.fortschritt,
+                    messages: full ? full.messages : undefined,
+                    turnWordCounts: s.turnWordCounts,
+                    voiceTurns: s.voiceTurns,
+                    dictationTurns: s.dictationTurns,
+                    textTurns: s.textTurns,
+                  };
+                })}
+                selectedToken={journeyToken ?? activeSession?.token ?? null}
+                onSelectToken={(tok) => {
+                  setJourneyToken(tok);
+                  openExistingSession(tok, true);
+                }}
+                onBackToInterview={() => setSection('interview')}
+              />
+            ) : section === 'privacy' ? (
               <div className="space-y-6">
                 <section className="glass-panel rounded-3xl p-6 sm:p-9 space-y-6">
                   <h1 className="font-display text-3xl font-medium text-[#1c2422]">
@@ -359,15 +420,29 @@ function ProtectedWorkspaceContent() {
                     </p>
                   </div>
 
-                  {activeSession.status !== 'completed' && (
-                    <Link
-                      href="/session/live-talk"
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#2c4a43]/30 bg-white/80 px-4 text-sm font-medium text-[#2c4a43] hover:bg-white transition-colors whitespace-nowrap shrink-0"
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setJourneyToken(activeSession.token);
+                        setSection('journey');
+                      }}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#1c2422]/15 bg-white/80 px-4 text-sm font-medium text-[#1c2422] hover:bg-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <AudioLines className="h-4 w-4" aria-hidden="true" />
-                      <span>{t('live.switchToVoice')}</span>
-                    </Link>
-                  )}
+                      <BarChart3 className="h-4 w-4 text-[#2c4a43]" aria-hidden="true" />
+                      <span>Journey</span>
+                    </button>
+
+                    {activeSession.status !== 'completed' && (
+                      <Link
+                        href="/session/live-talk"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#2c4a43]/30 bg-white/80 px-4 text-sm font-medium text-[#2c4a43] hover:bg-white transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <AudioLines className="h-4 w-4" aria-hidden="true" />
+                        <span>{t('live.switchToVoice')}</span>
+                      </Link>
+                    )}
+                  </div>
                 </div>
 
                 {/* 6 Lebensabschnitte */}
@@ -500,6 +575,27 @@ function ProtectedWorkspaceContent() {
 
                     <button
                       type="button"
+                      onClick={() =>
+                        exportSessionToPdf(activeSession, {
+                          assistantLabel: t('role.assistant'),
+                          stageLabels: {
+                            geburt: t('abschnitt.geburt'),
+                            kleinkind: t('abschnitt.kleinkind'),
+                            vorschule: t('abschnitt.vorschule'),
+                            schule: t('abschnitt.schule'),
+                            pubertaet: t('abschnitt.pubertaet'),
+                            eltern: t('abschnitt.eltern'),
+                          },
+                        })
+                      }
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#2c4a43]/30 bg-white/80 px-4 text-sm font-medium text-[#2c4a43] hover:bg-white transition-colors cursor-pointer"
+                    >
+                      <FileDown className="h-4 w-4" aria-hidden="true" />
+                      <span>Export PDF</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setActiveSession(null)}
                       className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1c2422]/12 bg-white/80 px-4 text-sm font-medium text-[#54625e] hover:text-[#1c2422] hover:bg-white transition-colors cursor-pointer"
                     >
@@ -520,7 +616,7 @@ function ProtectedWorkspaceContent() {
       </main>
 
       <MobileWorkspaceNav
-        activeSection={section}
+        activeSection={section === 'privacy' ? 'privacy' : 'interview'}
         onSelectInterview={() => setSection('interview')}
         onSelectPrivacy={() => setSection('privacy')}
       />

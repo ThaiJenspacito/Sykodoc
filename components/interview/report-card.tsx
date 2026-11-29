@@ -2,9 +2,10 @@
 
 import React, { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { Check, Copy, ExternalLink, Mail } from 'lucide-react';
+import { Check, Copy, ExternalLink, FileDown, Mail } from 'lucide-react';
 import type { InterviewSession } from '@/lib/server/store';
 import type { TranslationKey } from '@/lib/i18n/dictionaries';
+import { exportSessionToPdf } from '@/lib/export/session-pdf';
 import { useLocale } from '@/components/providers/locale-provider';
 import { useAuth } from '@/components/providers/auth-provider';
 
@@ -113,15 +114,38 @@ export function ReportCard({ session }: ReportCardProps) {
           {t(statusKey)}
         </p>
 
-        {session.reportStatus === 'ready' && (
-          <Link
-            href={`/report/${session.token}`}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2c4a43] px-5 text-sm font-medium text-[#f8faf9] hover:bg-[#213833] transition-colors whitespace-nowrap shrink-0"
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() =>
+              exportSessionToPdf(session, {
+                assistantLabel: t('role.assistant'),
+                stageLabels: {
+                  geburt: t('abschnitt.geburt'),
+                  kleinkind: t('abschnitt.kleinkind'),
+                  vorschule: t('abschnitt.vorschule'),
+                  schule: t('abschnitt.schule'),
+                  pubertaet: t('abschnitt.pubertaet'),
+                  eltern: t('abschnitt.eltern'),
+                },
+              })
+            }
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#2c4a43]/30 bg-white px-4 text-sm font-medium text-[#2c4a43] hover:bg-[#f6f7f5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>{t('report.openLink')}</span>
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        )}
+            <FileDown className="h-4 w-4" aria-hidden="true" />
+            <span>Export PDF</span>
+          </button>
+
+          {session.reportStatus === 'ready' && (
+            <Link
+              href={`/report/${session.token}`}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2c4a43] px-5 text-sm font-medium text-[#f8faf9] hover:bg-[#213833] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>{t('report.openLink')}</span>
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </div>
 
       <form

@@ -32,8 +32,12 @@ import {
   type ProgressCategoryConfig,
 } from '@/lib/server/progress-config';
 import { GoogleDriveBackupPanel } from '@/components/drive/google-drive-backup-panel';
+import {
+  JourneyProgressDashboard,
+  type JourneySessionOption,
+} from '@/components/analytics/journey-progress-dashboard';
 
-type AdminTab = 'steuerung' | 'review' | 'statistik' | 'nutzer' | 'backup';
+type AdminTab = 'steuerung' | 'journey' | 'review' | 'statistik' | 'nutzer' | 'backup';
 type SessionFilter = 'all' | 'active' | 'deleted';
 
 interface AdminReviewRow {
@@ -61,6 +65,10 @@ interface AdminSessionRow {
   reviewStatus: ReviewStatus;
   messageCount: number;
   fortschritt: LifeStageProgress[];
+  turnWordCounts?: number[];
+  voiceTurns?: number;
+  dictationTurns?: number;
+  textTurns?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -134,6 +142,7 @@ export function AdminBoard() {
   const [sessions, setSessions] = useState<AdminSessionRow[]>([]);
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
   const [selectedSessionToken, setSelectedSessionToken] = useState<string>('simulation');
+  const [journeySessionToken, setJourneySessionToken] = useState<string | null>(null);
   const [sessionFilter, setSessionFilter] = useState<SessionFilter>('all');
 
   const [loading, setLoading] = useState(true);
@@ -464,6 +473,7 @@ export function AdminBoard() {
           {(
             [
               { id: 'steuerung', label: 'Ladebalken-Steuerung' },
+              { id: 'journey', label: 'Analyse-Journey (6 Phasen)' },
               {
                 id: 'review',
                 label: 'Report-Review',
@@ -887,7 +897,31 @@ export function AdminBoard() {
               </section>
             )}
 
-            {/* ================= TAB 2: REPORT-REVIEW ================= */}
+            {/* ================= TAB 2: ANALYSE-JOURNEY (RECHARTS) ================= */}
+            {activeTab === 'journey' && (
+              <JourneyProgressDashboard
+                variant="admin"
+                sessions={sessions
+                  .filter((s) => !s.deletedAt)
+                  .map(
+                    (s): JourneySessionOption => ({
+                      token: s.token,
+                      name: s.name,
+                      interviewLang: s.interviewLang,
+                      status: s.status,
+                      fortschritt: s.fortschritt,
+                      turnWordCounts: s.turnWordCounts,
+                      voiceTurns: s.voiceTurns,
+                      dictationTurns: s.dictationTurns,
+                      textTurns: s.textTurns,
+                    })
+                  )}
+                selectedToken={journeySessionToken}
+                onSelectToken={(tok) => setJourneySessionToken(tok)}
+              />
+            )}
+
+            {/* ================= TAB 3: REPORT-REVIEW ================= */}
             {activeTab === 'review' && (
               <section className="rounded-[14px] border border-[#E4DACB] bg-white p-5 shadow-[0_1px_2px_rgba(46,42,38,0.05),0_6px_20px_rgba(46,42,38,0.06)]">
                 <h2 className="text-base font-semibold text-[#2E2A26]">
@@ -1278,7 +1312,17 @@ export function AdminBoard() {
                                         className="inline-flex min-h-[34px] items-center gap-1 rounded-[8px] border border-[#E4DACB] bg-white px-2.5 text-xs font-semibold text-[#2E2A26] hover:bg-[#F3ECE0] cursor-pointer"
                                       >
                                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                                        <span>Visualisieren</span>
+                                        <span>Balken</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setJourneySessionToken(s.token);
+                                          setActiveTab('journey');
+                                        }}
+                                        className="inline-flex min-h-[34px] items-center gap-1 rounded-[8px] border border-[#E4DACB] bg-[#FBF7F0] px-2.5 text-xs font-semibold text-[#2E2A26] hover:bg-[#F3ECE0] cursor-pointer"
+                                      >
+                                        <span>Journey</span>
                                       </button>
                                       <button
                                         type="button"

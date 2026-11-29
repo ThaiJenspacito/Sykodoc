@@ -70,23 +70,34 @@ export async function GET(req: NextRequest) {
     reviewStatus: s.reviewStatus,
   }));
 
-  const sessions = allSessions.map((s) => ({
-    token: s.token,
-    name: s.name,
-    age: s.age,
-    gender: s.gender,
-    interviewLang: s.interviewLang,
-    konfrontation: s.konfrontation,
-    forschungConsent: s.forschungConsent,
-    status: s.status,
-    deletedAt: s.deletedAt,
-    reportStatus: s.reportStatus,
-    reviewStatus: s.reviewStatus,
-    messageCount: s.messages.length,
-    fortschritt: s.fortschritt,
-    createdAt: s.createdAt,
-    updatedAt: s.updatedAt,
-  }));
+  const sessions = allSessions.map((s) => {
+    const userMessages = s.messages.filter((m) => m.role === 'user');
+    const turnWordCounts = userMessages.map((m) => {
+      const trimmed = m.text.trim();
+      return trimmed ? trimmed.split(/\s+/).length : 0;
+    });
+    return {
+      token: s.token,
+      name: s.name,
+      age: s.age,
+      gender: s.gender,
+      interviewLang: s.interviewLang,
+      konfrontation: s.konfrontation,
+      forschungConsent: s.forschungConsent,
+      status: s.status,
+      deletedAt: s.deletedAt,
+      reportStatus: s.reportStatus,
+      reviewStatus: s.reviewStatus,
+      messageCount: s.messages.length,
+      fortschritt: s.fortschritt,
+      turnWordCounts,
+      voiceTurns: userMessages.filter((m) => m.via === 'voice').length,
+      dictationTurns: userMessages.filter((m) => m.via === 'dictation').length,
+      textTurns: userMessages.filter((m) => !m.via || m.via === 'text').length,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+    };
+  });
 
   return NextResponse.json({
     config,

@@ -18,18 +18,29 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const sessions = listUserSessions(user.id).map((s) => ({
-    token: s.token,
-    name: s.name,
-    age: s.age,
-    interviewLang: s.interviewLang,
-    konfrontation: s.konfrontation,
-    status: s.status,
-    reportStatus: s.reportStatus,
-    fortschritt: s.fortschritt,
-    messageCount: s.messages.length,
-    updatedAt: s.updatedAt,
-  }));
+  const sessions = listUserSessions(user.id).map((s) => {
+    const userMessages = s.messages.filter((m) => m.role === 'user');
+    const turnWordCounts = userMessages.map((m) => {
+      const trimmed = m.text.trim();
+      return trimmed ? trimmed.split(/\s+/).length : 0;
+    });
+    return {
+      token: s.token,
+      name: s.name,
+      age: s.age,
+      interviewLang: s.interviewLang,
+      konfrontation: s.konfrontation,
+      status: s.status,
+      reportStatus: s.reportStatus,
+      fortschritt: s.fortschritt,
+      messageCount: s.messages.length,
+      turnWordCounts,
+      voiceTurns: userMessages.filter((m) => m.via === 'voice').length,
+      dictationTurns: userMessages.filter((m) => m.via === 'dictation').length,
+      textTurns: userMessages.filter((m) => !m.via || m.via === 'text').length,
+      updatedAt: s.updatedAt,
+    };
+  });
 
   return NextResponse.json({ sessions });
 }

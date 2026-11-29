@@ -9,6 +9,7 @@ export type LiveTalkState =
   | 'error';
 
 export type VoiceGender = 'female' | 'male';
+export type VoiceProfile = 'gentle_female' | 'calm_male';
 
 export interface RealtimeSessionBootstrap {
   realtimeToken: string;
@@ -67,7 +68,7 @@ export class RealtimeVoiceClient {
 
   private state: LiveTalkState = 'disconnected';
   private muted = false;
-  private voiceGender: VoiceGender = 'female';
+  private voiceProfile: VoiceProfile = 'gentle_female';
 
   constructor(
     authFetch: (input: string, init?: RequestInit) => Promise<Response>,
@@ -90,8 +91,12 @@ export class RealtimeVoiceClient {
     return this.muted;
   }
 
+  public setVoiceProfile(next: VoiceProfile) {
+    this.voiceProfile = next;
+  }
+
   public setVoiceGender(next: VoiceGender) {
-    this.voiceGender = next;
+    this.voiceProfile = next === 'male' ? 'calm_male' : 'gentle_female';
   }
 
   public async start(interviewToken: string): Promise<boolean> {
@@ -316,7 +321,8 @@ export class RealtimeVoiceClient {
         body: JSON.stringify({
           realtimeToken: this.sessionInfo.realtimeToken,
           interviewToken: this.sessionInfo.interviewToken,
-          voiceGender: this.voiceGender,
+          voiceProfile: this.voiceProfile,
+          voiceGender: this.voiceProfile === 'calm_male' ? 'male' : 'female',
           ...payload,
         }),
       });

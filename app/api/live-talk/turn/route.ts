@@ -6,7 +6,7 @@ import {
   runInterviewTurn,
   synthesizeCalmSpeech,
   transcribeAudioClip,
-  type VoiceGender,
+  type VoiceProfile,
 } from '@/lib/server/interview-engine';
 import { getOwnedSession, saveSession } from '@/lib/server/store';
 
@@ -32,11 +32,14 @@ export async function POST(req: NextRequest) {
       audioBase64?: unknown;
       audioMimeType?: unknown;
       textFallback?: unknown;
+      voiceProfile?: unknown;
       voiceGender?: unknown;
     };
 
-    const voiceGender: VoiceGender =
-      body.voiceGender === 'male' ? 'male' : 'female';
+    const voiceProfile: VoiceProfile =
+      body.voiceProfile === 'calm_male' || body.voiceGender === 'male'
+        ? 'calm_male'
+        : 'gentle_female';
 
     const realtimeToken =
       typeof body.realtimeToken === 'string' ? body.realtimeToken.trim() : '';
@@ -133,7 +136,7 @@ export async function POST(req: NextRequest) {
       speech = await synthesizeCalmSpeech(
         turnResult.reply,
         session.interviewLang,
-        voiceGender
+        voiceProfile
       );
     } catch {
       // If TTS momentarily fails, still return transcript + text cleanly
