@@ -22,6 +22,7 @@ import { StartInterviewForm } from '@/components/interview/start-interview-form'
 import { LifeStagesBar } from '@/components/interview/life-stages-bar';
 import { ReportCard } from '@/components/interview/report-card';
 import { VoiceDictationField } from '@/components/dictation/voice-dictation-field';
+import { GoogleDriveBackupPanel } from '@/components/drive/google-drive-backup-panel';
 
 interface SessionSummary {
   token: string;
@@ -305,31 +306,39 @@ function ProtectedWorkspaceContent() {
           {/* Hauptbereich */}
           <div className="min-w-0 space-y-6">
             {section === 'privacy' ? (
-              <section className="glass-panel rounded-3xl p-6 sm:p-9 space-y-6">
-                <h1 className="font-display text-3xl font-medium text-[#1c2422]">
-                  {t('daten.title')}
-                </h1>
-                <p className="text-base leading-relaxed text-[#1c2422]/90">
-                  {t('daten.1')}
-                </p>
-                <div className="border-t border-[#1c2422]/10 pt-5 space-y-3">
-                  <h2 className="font-display text-2xl font-medium text-[#1c2422]">
-                    {t('know.title')}
-                  </h2>
-                  <ul className="space-y-3 text-sm leading-relaxed text-[#54625e]">
-                    <li>{t('know.1')}</li>
-                    <li>{t('know.2')}</li>
-                    <li>{t('know.5')}</li>
-                  </ul>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSection('interview')}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#2c4a43] px-5 text-sm font-medium text-[#f8faf9] hover:bg-[#213833] transition-colors cursor-pointer"
-                >
-                  {t('workspace.tabInterview')}
-                </button>
-              </section>
+              <div className="space-y-6">
+                <section className="glass-panel rounded-3xl p-6 sm:p-9 space-y-6">
+                  <h1 className="font-display text-3xl font-medium text-[#1c2422]">
+                    {t('daten.title')}
+                  </h1>
+                  <p className="text-base leading-relaxed text-[#1c2422]/90">
+                    {t('daten.1')}
+                  </p>
+                  <div className="border-t border-[#1c2422]/10 pt-5 space-y-3">
+                    <h2 className="font-display text-2xl font-medium text-[#1c2422]">
+                      {t('know.title')}
+                    </h2>
+                    <ul className="space-y-3 text-sm leading-relaxed text-[#54625e]">
+                      <li>{t('know.1')}</li>
+                      <li>{t('know.2')}</li>
+                      <li>{t('know.5')}</li>
+                    </ul>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSection('interview')}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#2c4a43] px-5 text-sm font-medium text-[#f8faf9] hover:bg-[#213833] transition-colors cursor-pointer"
+                  >
+                    {t('workspace.tabInterview')}
+                  </button>
+                </section>
+
+                <GoogleDriveBackupPanel
+                  scope="user"
+                  variant="glass"
+                  onRestored={loadSessions}
+                />
+              </div>
             ) : !activeSession ? (
               <StartInterviewForm onStarted={handleStarted} />
             ) : (

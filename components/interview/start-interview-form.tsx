@@ -30,7 +30,7 @@ export function StartInterviewForm({ onStarted }: StartInterviewFormProps) {
 
   const handleLangChange = (code: string) => {
     setInterviewLang(code);
-    // Bewahrt die Beta-Regel: UI läuft auf DE oder EN, Gespräch in jeder der 13 Sprachen
+    // Synchronisiert UI-Sprachpaket und Gesprächssprache für alle 13 Sprachen
     setLocale(resolveUiLocaleForInterview(code));
   };
 

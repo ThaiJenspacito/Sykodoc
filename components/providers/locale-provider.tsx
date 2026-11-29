@@ -8,7 +8,11 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { DICTIONARIES, type TranslationKey } from '@/lib/i18n/dictionaries';
-import type { UiLocale } from '@/lib/i18n/languages';
+import {
+  getInterviewLanguage,
+  isUiLocale,
+  type UiLocale,
+} from '@/lib/i18n/languages';
 
 interface LocaleContextValue {
   locale: UiLocale;
@@ -33,18 +37,18 @@ function getClientLocaleSnapshot(): UiLocale {
   if (inMemoryLocale) return inMemoryLocale;
   try {
     const saved = window.localStorage.getItem(UI_LOCALE_PREF_KEY);
-    if (saved === 'de' || saved === 'en') {
+    if (isUiLocale(saved)) {
       inMemoryLocale = saved;
       return saved;
     }
   } catch {
     // Storage may be restricted in privacy modes
   }
-  return 'de';
+  return 'en';
 }
 
 function getServerLocaleSnapshot(): UiLocale {
-  return 'de';
+  return 'en';
 }
 
 export function LocaleProvider({ children }: { children: React.ReactNode }) {
@@ -56,12 +60,14 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    document.documentElement.dir = getInterviewLanguage(locale).dir;
   }, [locale]);
 
   const setLocale = useCallback((next: UiLocale) => {
     inMemoryLocale = next;
     if (typeof document !== 'undefined') {
       document.documentElement.lang = next;
+      document.documentElement.dir = getInterviewLanguage(next).dir;
     }
     try {
       window.localStorage.setItem(UI_LOCALE_PREF_KEY, next);
@@ -75,7 +81,7 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
 
   const t = useCallback(
     (key: TranslationKey): string => {
-      return DICTIONARIES[locale]?.[key] ?? DICTIONARIES.de[key] ?? key;
+      return DICTIONARIES[locale]?.[key] ?? DICTIONARIES.en[key] ?? key;
     },
     [locale]
   );

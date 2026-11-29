@@ -15,6 +15,7 @@ export interface ClientUser {
   id: string;
   email: string;
   displayName: string;
+  provider?: 'credentials' | 'google' | 'line';
   createdAt: string;
 }
 
@@ -30,6 +31,7 @@ interface AuthContextValue {
     password: string,
     displayName: string
   ) => Promise<{ ok: boolean; error?: string }>;
+  completeOAuthTicket: (ticket: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
   authFetch: (input: string, init?: RequestInit) => Promise<Response>;
 }
@@ -98,6 +100,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const completeOAuthTicket = useCallback(async (ticket: string) => {
+    try {
+      const res = await fetch('/api/auth/oauth/exchange', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticket }),
+      });
+      const data = (await res.json()) as {
+        user?: ClientUser;
+        token?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.user || !data.token) {
+        return { ok: false, error: data.error };
+      }
+      setUser(data.user);
+      setToken(data.token);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Verbindung zum Server fehlgeschlagen.' };
+    }
+  }, []);
+
   const logout = useCallback(() => {
     setUser(null);
     setToken(null);
@@ -133,6 +158,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setActiveSession,
         login,
         register,
+        completeOAuthTicket,
         logout,
         authFetch,
       }}

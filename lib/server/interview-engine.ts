@@ -270,12 +270,17 @@ export async function transcribeAudioClip(
   return (response.text ?? '').trim();
 }
 
+export type VoiceGender = 'female' | 'male';
+
 export async function synthesizeCalmSpeech(
   text: string,
-  interviewLang: string
+  interviewLang: string,
+  voiceGender: VoiceGender = 'female'
 ): Promise<{ audioBase64: string; mimeType: string } | null> {
   const ai = getGeminiClient();
   const lang = getInterviewLanguage(interviewLang);
+  const voiceName = voiceGender === 'male' ? 'Charon' : 'Kore';
+  const voiceDescriptor = voiceGender === 'male' ? 'male' : 'female';
 
   const response = await ai.models.generateContent({
     model: GEMINI_MODELS.tts,
@@ -286,7 +291,7 @@ export async function synthesizeCalmSpeech(
           {
             text,
             speechMetadata: {
-              style: `Calm, unhurried, clear, grounded conversational voice speaking natural ${lang.label}`,
+              style: `Calm, unhurried, clear, grounded ${voiceDescriptor} conversational voice speaking natural ${lang.label}`,
             },
           },
         ],
@@ -296,7 +301,7 @@ export async function synthesizeCalmSpeech(
       responseModalities: ['AUDIO'],
       speechConfig: {
         voiceConfig: {
-          prebuiltVoiceConfig: { voiceName: 'Kore' },
+          prebuiltVoiceConfig: { voiceName },
         },
       },
     },

@@ -2,14 +2,23 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react';
+import {
+  ShieldCheck,
+  AlertCircle,
+  ArrowRight,
+  Globe,
+  MessageCircle,
+  ExternalLink,
+} from 'lucide-react';
 import { useLocale } from '@/components/providers/locale-provider';
 import { useAuth } from '@/components/providers/auth-provider';
 import { SiteHeader, SiteFooter } from '@/components/layout/site-header';
 
+type OAuthProvider = 'google' | 'line';
+
 export default function LoginPage() {
   const { t } = useLocale();
-  const { isAuthenticated, login, register } = useAuth();
+  const { isAuthenticated, login, register, completeOAuthTicket } = useAuth();
   const router = useRouter();
 
   const [mode, setMode] = useState<'register' | 'login'>('register');
@@ -17,7 +26,9 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [configHintUrl, setConfigHintUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState<OAuthProvider | null>(null);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -25,9 +36,105 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, router]);
 
+  useEffect(() => {
+    const handleOAuthMessage = async (event: MessageEvent) => {
+      const origin = event.origin || '';
+      const isTrustedOrigin =
+        origin === window.location.origin ||
+        origin.endsWith('.run.app') ||
+        origin.includes('localhost');
+      if (!isTrustedOrigin) return;
+
+      const payload = event.data as
+        | { type?: string; ticket?: string; error?: string }
+        | null
+        | undefined;
+      if (!payload || typeof payload !== 'object') return;
+
+      if (payload.type === 'SYKODOC_OAUTH_SUCCESS' && payload.ticket) {
+        setError(null);
+        setConfigHintUrl(null);
+        const result = await completeOAuthTicket(payload.ticket);
+        setOauthBusy(null);
+        if (!result.ok) {
+          setError(result.error || t('auth.errorGeneric'));
+          return;
+        }
+        router.push('/session');
+      } else if (payload.type === 'SYKODOC_OAUTH_ERROR') {
+        setOauthBusy(null);
+        setError(payload.error || t('auth.errorGeneric'));
+      }
+    };
+
+    window.addEventListener('message', handleOAuthMessage);
+    return () => window.removeEventListener('message', handleOAuthMessage);
+  }, [completeOAuthTicket, router, t]);
+
+  const handleOAuthStart = async (provider: OAuthProvider) => {
+    setError(null);
+    setConfigHintUrl(null);
+    setOauthBusy(provider);
+
+    try {
+      const res = await fetch(`/api/auth/oauth/${provider}/url`, {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      const data = (await res.json()) as {
+        url?: string;
+        configured?: boolean;
+        callbackUrl?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.url) {
+        setOauthBusy(null);
+        setError(
+          data.configured === false
+            ? t('auth.oauthNotConfigured')
+            : data.error || t('auth.errorGeneric')
+        );
+        if (data.callbackUrl) {
+          setConfigHintUrl(data.callbackUrl);
+        }
+        return;
+      }
+
+      const width = 540;
+      const height = 660;
+      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
+      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
+
+      const popup = window.open(
+        data.url,
+        `sykodoc_oauth_${provider}`,
+        `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+      );
+
+      if (!popup) {
+        setOauthBusy(null);
+        setError(t('auth.popupBlocked'));
+        return;
+      }
+
+      // Reset busy state if user closes the popup manually without finishing
+      const closedPoll = window.setInterval(() => {
+        if (popup.closed) {
+          window.clearInterval(closedPoll);
+          setOauthBusy((current) => (current === provider ? null : current));
+        }
+      }, 600);
+    } catch {
+      setOauthBusy(null);
+      setError(t('auth.errorGeneric'));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setConfigHintUrl(null);
     setSubmitting(true);
 
     try {
@@ -64,6 +171,56 @@ export default function LoginPage() {
               </p>
             </div>
 
+            {/* Popup-basierte OAuth-Anmeldung: Google Auth & LINE Login */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <button
+                type="button"
+                disabled={submitting || oauthBusy !== null}
+                onClick={() => handleOAuthStart('google')}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl border border-[#1c2422]/15 bg-white/85 px-4 py-2.5 text-sm font-medium text-[#1c2422] hover:bg-white transition-colors cursor-pointer disabled:opacity-55"
+              >
+                <Globe className="h-4 w-4 text-[#2c4a43] shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {oauthBusy === 'google'
+                    ? t('auth.oauthConnecting')
+                    : t('auth.continueGoogle')}
+                </span>
+                <ExternalLink
+                  className="h-3.5 w-3.5 text-[#54625e] shrink-0"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting || oauthBusy !== null}
+                onClick={() => handleOAuthStart('line')}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl border border-[#06c755]/35 bg-[#06c755]/[0.09] px-4 py-2.5 text-sm font-medium text-[#144d2a] hover:bg-[#06c755]/[0.15] transition-colors cursor-pointer disabled:opacity-55"
+              >
+                <MessageCircle
+                  className="h-4 w-4 text-[#059b43] shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  {oauthBusy === 'line'
+                    ? t('auth.oauthConnecting')
+                    : t('auth.continueLine')}
+                </span>
+                <ExternalLink
+                  className="h-3.5 w-3.5 text-[#144d2a]/70 shrink-0"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            <div className="relative flex items-center py-0.5">
+              <div className="flex-1 border-t border-[#1c2422]/10" />
+              <span className="px-3 text-xs font-medium text-[#54625e]">
+                {t('auth.orContinueWith')}
+              </span>
+              <div className="flex-1 border-t border-[#1c2422]/10" />
+            </div>
+
             {/* Modus-Umschalter: Konto anlegen / Anmelden */}
             <div
               role="tablist"
@@ -77,6 +234,7 @@ export default function LoginPage() {
                 onClick={() => {
                   setMode('register');
                   setError(null);
+                  setConfigHintUrl(null);
                 }}
                 className={`min-h-[44px] rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                   mode === 'register'
@@ -93,6 +251,7 @@ export default function LoginPage() {
                 onClick={() => {
                   setMode('login');
                   setError(null);
+                  setConfigHintUrl(null);
                 }}
                 className={`min-h-[44px] rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                   mode === 'login'
@@ -170,16 +329,23 @@ export default function LoginPage() {
               {error && (
                 <div
                   role="alert"
-                  className="flex items-center gap-2.5 rounded-xl border border-[#8c3d32]/25 bg-[#8c3d32]/8 px-4 py-3 text-sm text-[#7a3127]"
+                  className="space-y-1.5 rounded-xl border border-[#8c3d32]/25 bg-[#8c3d32]/8 px-4 py-3 text-sm text-[#7a3127]"
                 >
-                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{error}</span>
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{error}</span>
+                  </div>
+                  {configHintUrl && (
+                    <p className="ps-6 font-mono text-xs break-all text-[#7a3127]/90">
+                      Callback: {configHintUrl}
+                    </p>
+                  )}
                 </div>
               )}
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || oauthBusy !== null}
                 className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#2c4a43] px-5 py-3 text-sm font-medium text-[#f8faf9] hover:bg-[#213833] transition-colors cursor-pointer disabled:opacity-55"
               >
                 <span>

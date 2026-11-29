@@ -31,6 +31,7 @@ export interface InterviewMessage {
 
 export type SessionStatus = 'active' | 'paused' | 'completed';
 export type ReportStatus = 'none' | 'pending' | 'ready' | 'failed';
+export type ReviewStatus = 'wait' | 'ready' | 'sent';
 
 export interface InterviewSession {
   token: string;
@@ -47,7 +48,9 @@ export interface InterviewSession {
   fortschritt: LifeStageProgress[];
   reportStatus: ReportStatus;
   reportContent: string | null;
+  reviewStatus: ReviewStatus;
   notifyEmail: string | null;
+  deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -89,9 +92,15 @@ function getSessionMap(): Map<string, InterviewSession> {
   return globalForStore.__sykodocSessions;
 }
 
+export function listAllSessions(): InterviewSession[] {
+  return Array.from(getSessionMap().values()).sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt)
+  );
+}
+
 export function listUserSessions(userId: string): InterviewSession[] {
   return Array.from(getSessionMap().values())
-    .filter((s) => s.userId === userId)
+    .filter((s) => s.userId === userId && !s.deletedAt)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -143,7 +152,9 @@ export function createInterviewSession(params: {
     fortschritt: createInitialFortschritt(),
     reportStatus: 'none',
     reportContent: null,
+    reviewStatus: 'wait',
     notifyEmail: null,
+    deletedAt: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -160,12 +171,22 @@ export function getOwnedSession(
   userId: string
 ): InterviewSession | null {
   const session = getSessionMap().get(token);
-  if (!session || session.userId !== userId) return null;
+  if (!session || session.userId !== userId || session.deletedAt) return null;
   return session;
 }
 
 export function saveSession(session: InterviewSession): InterviewSession {
   session.updatedAt = new Date().toISOString();
   getSessionMap().set(session.token, session);
+  return session;
+}
+
+export function softDeleteSession(token: string): InterviewSession | null {
+  const session = getSessionMap().get(token);
+  if (!session) return null;
+  session.deletedAt = new Date().toISOString();
+  session.messages = [];
+  session.updatedAt = session.deletedAt;
+  getSessionMap().set(token, session);
   return session;
 }

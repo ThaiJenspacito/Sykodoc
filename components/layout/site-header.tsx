@@ -91,6 +91,16 @@ export function SiteHeader({ variant = 'public' }: SiteHeaderProps) {
               {t('workspace.tabLiveTalk')}
             </Link>
             <Link
+              href="/admin"
+              className={`transition-colors whitespace-nowrap shrink-0 ${
+                pathname === '/admin'
+                  ? 'text-[#1c2422] underline underline-offset-8 decoration-[#2c4a43]/50'
+                  : 'hover:text-[#1c2422]'
+              }`}
+            >
+              Admin Board
+            </Link>
+            <Link
               href="/"
               className="hover:text-[#1c2422] transition-colors whitespace-nowrap shrink-0"
             >

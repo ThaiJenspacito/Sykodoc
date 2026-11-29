@@ -54,7 +54,7 @@ export default function RootLayout({
 }) {
   return (
     <html
-      lang="de"
+      lang="en"
       className={`${cormorant.variable} ${plusJakarta.variable} ${ibmMono.variable}`}
     >
       <body className="sykodoc-canvas text-[#1c2422] antialiased" suppressHydrationWarning>

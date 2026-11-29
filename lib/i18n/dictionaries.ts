@@ -1,4 +1,6 @@
 import type { UiLocale } from './languages';
+import { WEST_EUROPE_DICTIONARIES } from './locales/west-europe';
+import { EAST_AND_GLOBAL_DICTIONARIES } from './locales/east-and-global';
 
 export type TranslationKey = keyof typeof deDictionary;
 
@@ -154,6 +156,14 @@ const deDictionary = {
     'Deine Sitzung wird serverseitig signiert und ausschließlich im Arbeitsspeicher gehalten. Mikrofon und Sprachaufnahmen starten niemals automatisch.',
   'auth.guardLoading': 'Zugang wird geprüft …',
   'auth.errorGeneric': 'Anmeldung fehlgeschlagen. Bitte prüfe deine Eingaben.',
+  'auth.orContinueWith': 'oder direkt mit Konto anmelden',
+  'auth.continueGoogle': 'Mit Google fortfahren',
+  'auth.continueLine': 'Mit LINE fortfahren',
+  'auth.oauthConnecting': 'Verbinde …',
+  'auth.popupBlocked':
+    'Das Anmeldefenster wurde vom Browser blockiert. Bitte Popups für diese Seite erlauben.',
+  'auth.oauthNotConfigured':
+    'Dieser Login-Anbieter ist noch nicht vollständig konfiguriert. Bitte prüfe die OAuth-Zugangsdaten in den Server-Einstellungen.',
 
   // Geschützte Navigation
   'workspace.tabInterview': 'Interview',
@@ -363,6 +373,14 @@ const enDictionary: Record<TranslationKey, string> = {
     'Your session is signed on the server and kept strictly in memory. Microphone and audio never start automatically.',
   'auth.guardLoading': 'Checking session …',
   'auth.errorGeneric': 'Sign-in failed. Please check your details.',
+  'auth.orContinueWith': 'or continue with an account',
+  'auth.continueGoogle': 'Continue with Google',
+  'auth.continueLine': 'Continue with LINE',
+  'auth.oauthConnecting': 'Connecting …',
+  'auth.popupBlocked':
+    'The sign-in window was blocked by your browser. Please allow popups for this site.',
+  'auth.oauthNotConfigured':
+    'This sign-in provider is not configured on the server yet. Please check your OAuth credentials in Settings.',
 
   // Workspace Navigation
   'workspace.tabInterview': 'Interview',
@@ -424,4 +442,6 @@ const enDictionary: Record<TranslationKey, string> = {
 export const DICTIONARIES: Record<UiLocale, Record<TranslationKey, string>> = {
   de: deDictionary,
   en: enDictionary,
+  ...WEST_EUROPE_DICTIONARIES,
+  ...EAST_AND_GLOBAL_DICTIONARIES,
 };

@@ -1,0 +1,115 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAuthUser } from '@/lib/server/auth';
+import { getProgressConfig } from '@/lib/server/progress-config';
+import { listAllSessions } from '@/lib/server/store';
+
+function getIsoWeekLabel(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return 'W01';
+  const temp = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  );
+  const dayNum = temp.getUTCDay() || 7;
+  temp.setUTCDate(temp.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(temp.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(
+    ((temp.getTime() - yearStart.getTime()) / 86400000 + 1) / 7
+  );
+  return `KW${String(weekNo).padStart(2, '0')}`;
+}
+
+export async function GET(req: NextRequest) {
+  const user = await requireAuthUser(req);
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const config = getProgressConfig();
+  const allSessions = listAllSessions();
+
+  const activeSessions = allSessions.filter((s) => !s.deletedAt);
+  const completedSessions = activeSessions.filter((s) => s.status === 'completed');
+  const researchOptInCount = allSessions.filter((s) => s.forschungConsent).length;
+  const totalMessages = activeSessions.reduce((acc, s) => acc + s.messages.length, 0);
+
+  // Weekly breakdown built strictly from real sessions in the store
+  const weekBuckets = new Map<string, { week: string; completed: number; active: number }>();
+  for (const s of allSessions) {
+    const week = getIsoWeekLabel(s.createdAt);
+    const existing = weekBuckets.get(week) ?? { week, completed: 0, active: 0 };
+    if (s.status === 'completed') {
+      existing.completed += 1;
+    } else {
+      existing.active += 1;
+    }
+    weekBuckets.set(week, existing);
+  }
+  const weekly = Array.from(weekBuckets.values()).sort((a, b) =>
+    a.week.localeCompare(b.week)
+  );
+
+  // Mode / confrontation breakdown from real sessions
+  const modeCounts: Record<'sanft' | 'mittel' | 'hart', number> = {
+    sanft: 0,
+    mittel: 0,
+    hart: 0,
+  };
+  for (const s of allSessions) {
+    modeCounts[s.konfrontation] = (modeCounts[s.konfrontation] ?? 0) + 1;
+  }
+
+  // Review queue contains real completed sessions
+  const reviews = completedSessions.map((s) => ({
+    token: s.token,
+    name: s.name,
+    updatedAt: s.updatedAt,
+    konfrontation: s.konfrontation,
+    interviewLang: s.interviewLang,
+    forschungConsent: s.forschungConsent,
+    reportStatus: s.reportStatus,
+    reviewStatus: s.reviewStatus,
+  }));
+
+  const sessions = allSessions.map((s) => ({
+    token: s.token,
+    name: s.name,
+    age: s.age,
+    gender: s.gender,
+    interviewLang: s.interviewLang,
+    konfrontation: s.konfrontation,
+    forschungConsent: s.forschungConsent,
+    status: s.status,
+    deletedAt: s.deletedAt,
+    reportStatus: s.reportStatus,
+    reviewStatus: s.reviewStatus,
+    messageCount: s.messages.length,
+    fortschritt: s.fortschritt,
+    createdAt: s.createdAt,
+    updatedAt: s.updatedAt,
+  }));
+
+  return NextResponse.json({
+    config,
+    reviews,
+    sessions,
+    metrics: {
+      totalSessions: allSessions.length,
+      activeSessions: activeSessions.filter((s) => s.status !== 'completed').length,
+      completedSessions: completedSessions.length,
+      completionRate:
+        allSessions.length > 0
+          ? Math.round((completedSessions.length / allSessions.length) * 100)
+          : 0,
+      researchOptInRate:
+        allSessions.length > 0
+          ? Math.round((researchOptInCount / allSessions.length) * 100)
+          : 0,
+      avgMessages:
+        activeSessions.length > 0
+          ? Math.round(totalMessages / activeSessions.length)
+          : 0,
+      weekly,
+      modeCounts,
+    },
+  });
+}

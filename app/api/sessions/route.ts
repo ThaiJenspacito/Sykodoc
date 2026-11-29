@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuthUser } from '@/lib/server/auth';
-import { INTERVIEW_LANGUAGES } from '@/lib/i18n/languages';
+import { isUiLocale } from '@/lib/i18n/languages';
 import { generateOpeningQuestion } from '@/lib/server/interview-engine';
 import {
   createInterviewSession,
@@ -11,7 +11,6 @@ import {
 } from '@/lib/server/store';
 
 const VALID_KONFRONTATION = new Set<KonfrontationLevel>(['sanft', 'mittel', 'hart']);
-const VALID_LANG_CODES = new Set(INTERVIEW_LANGUAGES.map((l) => l.code));
 
 export async function GET(req: NextRequest) {
   const user = await requireAuthUser(req);
@@ -56,9 +55,9 @@ export async function POST(req: NextRequest) {
     const age = typeof body.age === 'number' ? Math.trunc(body.age) : parseInt(String(body.age ?? ''), 10);
     const gender = typeof body.gender === 'string' ? body.gender.trim().slice(0, 40) : '';
     const interviewLang =
-      typeof body.interviewLang === 'string' && VALID_LANG_CODES.has(body.interviewLang)
+      typeof body.interviewLang === 'string' && isUiLocale(body.interviewLang)
         ? body.interviewLang
-        : 'de';
+        : 'en';
     const konfrontation: KonfrontationLevel =
       typeof body.konfrontation === 'string' &&
       VALID_KONFRONTATION.has(body.konfrontation as KonfrontationLevel)
