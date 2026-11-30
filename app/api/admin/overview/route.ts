@@ -70,7 +70,37 @@ export async function GET(req: NextRequest) {
     reviewStatus: s.reviewStatus,
   }));
 
+  // Unique users & session durations computed strictly from real sessions
+  const userSessionCounts = new Map<string, number>();
+  let totalDurationSec = 0;
+
   const sessions = allSessions.map((s) => {
+    const userKey =
+      s.userId && s.userId !== 'anonymous'
+        ? `${s.userId}::${s.name.trim().toLowerCase()}`
+        : `name::${s.name.trim().toLowerCase()}`;
+    userSessionCounts.set(userKey, (userSessionCounts.get(userKey) ?? 0) + 1);
+
+    const createdMs = new Date(s.createdAt).getTime();
+    const lastMsgIso =
+      s.messages.length > 0
+        ? s.messages[s.messages.length - 1].createdAt
+        : s.updatedAt;
+    const endMs = Math.max(
+      new Date(s.updatedAt).getTime(),
+      new Date(lastMsgIso).getTime()
+    );
+    const rawElapsedSec =
+      !Number.isNaN(createdMs) && !Number.isNaN(endMs) && endMs >= createdMs
+        ? Math.round((endMs - createdMs) / 1000)
+        : 0;
+    // If messages were exchanged in quick succession, reflect realistic reading/speaking floor (25s per turn)
+    const durationSec = Math.max(
+      rawElapsedSec,
+      Math.max(1, s.messages.length) * 25
+    );
+    totalDurationSec += durationSec;
+
     const userMessages = s.messages.filter((m) => m.role === 'user');
     const turnWordCounts = userMessages.map((m) => {
       const trimmed = m.text.trim();
@@ -78,6 +108,7 @@ export async function GET(req: NextRequest) {
     });
     return {
       token: s.token,
+      userId: s.userId,
       name: s.name,
       age: s.age,
       gender: s.gender,
@@ -89,6 +120,7 @@ export async function GET(req: NextRequest) {
       reportStatus: s.reportStatus,
       reviewStatus: s.reviewStatus,
       messageCount: s.messages.length,
+      durationSec,
       fortschritt: s.fortschritt,
       turnWordCounts,
       voiceTurns: userMessages.filter((m) => m.via === 'voice').length,
@@ -99,6 +131,15 @@ export async function GET(req: NextRequest) {
     };
   });
 
+  const uniqueUsers = userSessionCounts.size;
+  const returningUsers = Array.from(userSessionCounts.values()).filter(
+    (count) => count > 1
+  ).length;
+  const avgSessionDurationSec =
+    allSessions.length > 0
+      ? Math.round(totalDurationSec / allSessions.length)
+      : 0;
+
   return NextResponse.json({
     config,
     reviews,
@@ -107,6 +148,9 @@ export async function GET(req: NextRequest) {
       totalSessions: allSessions.length,
       activeSessions: activeSessions.filter((s) => s.status !== 'completed').length,
       completedSessions: completedSessions.length,
+      uniqueUsers,
+      returningUsers,
+      avgSessionDurationSec,
       completionRate:
         allSessions.length > 0
           ? Math.round((completedSessions.length / allSessions.length) * 100)

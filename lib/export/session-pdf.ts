@@ -1,6 +1,5 @@
 'use client';
 
-import { jsPDF } from 'jspdf';
 import { computeJourneyMetrics } from '@/lib/analytics/journey-metrics';
 import { getInterviewLanguage } from '@/lib/i18n/languages';
 import type { InterviewSession, LifeStageKey } from '@/lib/server/store';
@@ -59,10 +58,11 @@ function formatDateTime(iso: string): string {
  * 6-stage analytical journey summary, generated character report (if present),
  * and full conversation transcript. Runs 100% client-side for confidentiality.
  */
-export function exportSessionToPdf(
+export async function exportSessionToPdf(
   session: InterviewSession,
   options?: ExportSessionPdfOptions
-): string {
+): Promise<string> {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

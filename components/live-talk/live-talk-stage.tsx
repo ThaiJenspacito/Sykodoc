@@ -1,6 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import Link from 'next/link';
 import {
   Mic,
@@ -16,6 +22,8 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import {
+  DEFAULT_VOICE_PROFILE,
+  isVoiceProfile,
   RealtimeVoiceClient,
   type LiveTalkState,
   type LiveTalkTurnResponse,
@@ -30,10 +38,87 @@ import { LifeStagesBar } from '@/components/interview/life-stages-bar';
 import { ReportCard } from '@/components/interview/report-card';
 import { VoiceDictationField } from '@/components/dictation/voice-dictation-field';
 import { VoiceSelector } from '@/components/live-talk/voice-selector';
+import { ReadAloudButton } from '@/components/accessibility/read-aloud-button';
+import { readAloudEngine } from '@/lib/accessibility/read-aloud';
 
 interface LiveTalkStageProps {
   session: InterviewSession;
   onSessionChange: (next: InterviewSession) => void;
+}
+
+const VOICE_PREF_STORAGE_KEY = 'sykodoc_live_talk_voice';
+const voicePrefListeners = new Set<() => void>();
+const inMemoryVoicePrefs = new Map<string, VoiceProfile>();
+
+function getScopedVoiceKey(userId?: string): string {
+  return userId ? `${VOICE_PREF_STORAGE_KEY}:${userId}` : VOICE_PREF_STORAGE_KEY;
+}
+
+function subscribeVoicePref(listener: () => void) {
+  voicePrefListeners.add(listener);
+  const handleStorage = (event: StorageEvent) => {
+    if (!event.key || event.key.startsWith(VOICE_PREF_STORAGE_KEY)) {
+      inMemoryVoicePrefs.clear();
+      listener();
+    }
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', handleStorage);
+  }
+  return () => {
+    voicePrefListeners.delete(listener);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('storage', handleStorage);
+    }
+  };
+}
+
+function readStoredVoiceProfile(userId?: string): VoiceProfile {
+  const scopedKey = getScopedVoiceKey(userId);
+  const cached = inMemoryVoicePrefs.get(scopedKey);
+  if (cached) return cached;
+
+  try {
+    const scopedSaved = window.localStorage.getItem(scopedKey);
+    if (isVoiceProfile(scopedSaved)) {
+      inMemoryVoicePrefs.set(scopedKey, scopedSaved);
+      return scopedSaved;
+    }
+    if (userId) {
+      const globalSaved = window.localStorage.getItem(VOICE_PREF_STORAGE_KEY);
+      if (isVoiceProfile(globalSaved)) {
+        inMemoryVoicePrefs.set(scopedKey, globalSaved);
+        return globalSaved;
+      }
+    }
+  } catch {
+    // Storage may be restricted in privacy modes
+  }
+
+  return DEFAULT_VOICE_PROFILE;
+}
+
+function writeStoredVoiceProfile(next: VoiceProfile, userId?: string) {
+  const scopedKey = getScopedVoiceKey(userId);
+  inMemoryVoicePrefs.set(scopedKey, next);
+  inMemoryVoicePrefs.set(VOICE_PREF_STORAGE_KEY, next);
+
+  try {
+    window.localStorage.setItem(VOICE_PREF_STORAGE_KEY, next);
+    if (userId) {
+      window.localStorage.setItem(scopedKey, next);
+    }
+  } catch {
+    // Non-critical UI preference
+  }
+
+  for (const listener of voicePrefListeners) {
+    listener();
+  }
+}
+
+function getServerVoiceSnapshot(): VoiceProfile {
+  return DEFAULT_VOICE_PROFILE;
 }
 
 function formatDuration(seconds: number): string {
@@ -49,10 +134,15 @@ export function LiveTalkStage({
   onSessionChange,
 }: LiveTalkStageProps) {
   const { locale, t } = useLocale();
-  const { authFetch } = useAuth();
+  const { user, authFetch } = useAuth();
+  const userId = user?.id;
 
   const [state, setState] = useState<LiveTalkState>('disconnected');
-  const [voiceProfile, setVoiceProfile] = useState<VoiceProfile>('gentle_female');
+  const voiceProfile = useSyncExternalStore(
+    subscribeVoicePref,
+    useCallback(() => readStoredVoiceProfile(userId), [userId]),
+    getServerVoiceSnapshot
+  );
   const [muted, setMuted] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -67,8 +157,35 @@ export function LiveTalkStage({
     onSessionChangeRef.current = onSessionChange;
   }, [onSessionChange]);
 
-  const langMeta = getInterviewLanguage(session.interviewLang);
+  const langMeta = getInterviewLanguage(locale || session.interviewLang);
   const isConnected = state !== 'disconnected' && state !== 'error';
+
+  // Synchronize session language whenever the user changes the UI language switcher
+  useEffect(() => {
+    if (session.status === 'completed' || session.interviewLang === locale) {
+      return;
+    }
+    let cancelled = false;
+    authFetch(`/api/sessions/${session.token}/action`, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'set_language',
+        interviewLang: locale,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { session?: InterviewSession };
+        if (data.session && !cancelled) {
+          onSessionChangeRef.current(data.session);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authFetch, locale, session.interviewLang, session.status, session.token]);
 
   // Sitzungstimer läuft nur bei aktiver Verbindung
   useEffect(() => {
@@ -100,19 +217,30 @@ export function LiveTalkStage({
       });
     }
     clientRef.current.setVoiceProfile(voiceProfile);
+    clientRef.current.setInterviewLang(locale);
     return clientRef.current;
-  }, [authFetch, voiceProfile]);
+  }, [authFetch, locale, voiceProfile]);
+
+  useEffect(() => {
+    clientRef.current?.setVoiceProfile(voiceProfile);
+  }, [voiceProfile]);
+
+  useEffect(() => {
+    clientRef.current?.setInterviewLang(locale);
+  }, [locale]);
 
   const handleVoiceChange = (next: VoiceProfile) => {
-    setVoiceProfile(next);
+    writeStoredVoiceProfile(next, userId);
     clientRef.current?.setVoiceProfile(next);
   };
 
   const handleStart = async () => {
+    readAloudEngine.stop();
     setErrorMsg(null);
     setElapsedSeconds(0);
     const client = ensureClient();
     client.setVoiceProfile(voiceProfile);
+    client.setInterviewLang(locale);
     await client.start(session.token);
   };
 
@@ -388,11 +516,28 @@ export function LiveTalkStage({
                   msg.role === 'user' ? 'text-right' : 'text-left'
                 }`}
               >
-                <p className="text-xs font-medium text-[#54625e]">
-                  {msg.role === 'assistant'
-                    ? t('role.assistant')
-                    : t('role.user')}
-                </p>
+                <div
+                  className={`flex items-center gap-2 ${
+                    msg.role === 'user' ? 'justify-end' : 'justify-start'
+                  }`}
+                >
+                  <p className="text-xs font-medium text-[#54625e]">
+                    {msg.role === 'assistant'
+                      ? t('role.assistant')
+                      : t('role.user')}
+                  </p>
+                  <ReadAloudButton
+                    id={`live-msg-${msg.id}`}
+                    text={msg.text}
+                    speechLang={langMeta.bcp47}
+                    title={
+                      msg.role === 'assistant'
+                        ? t('role.assistant')
+                        : t('role.user')
+                    }
+                    variant="compact"
+                  />
+                </div>
                 <p
                   className={`inline-block max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed text-left ${
                     msg.role === 'assistant'

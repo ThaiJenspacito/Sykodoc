@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuthUser } from '@/lib/server/auth';
-import { isUiLocale } from '@/lib/i18n/languages';
+import { resolveUiLocaleForInterview } from '@/lib/i18n/languages';
+import { countWords } from '@/lib/analytics/journey-metrics';
 import { generateOpeningQuestion } from '@/lib/server/interview-engine';
 import {
   createInterviewSession,
@@ -20,10 +21,7 @@ export async function GET(req: NextRequest) {
 
   const sessions = listUserSessions(user.id).map((s) => {
     const userMessages = s.messages.filter((m) => m.role === 'user');
-    const turnWordCounts = userMessages.map((m) => {
-      const trimmed = m.text.trim();
-      return trimmed ? trimmed.split(/\s+/).length : 0;
-    });
+    const turnWordCounts = userMessages.map((m) => countWords(m.text));
     return {
       token: s.token,
       name: s.name,
@@ -66,8 +64,8 @@ export async function POST(req: NextRequest) {
     const age = typeof body.age === 'number' ? Math.trunc(body.age) : parseInt(String(body.age ?? ''), 10);
     const gender = typeof body.gender === 'string' ? body.gender.trim().slice(0, 40) : '';
     const interviewLang =
-      typeof body.interviewLang === 'string' && isUiLocale(body.interviewLang)
-        ? body.interviewLang
+      typeof body.interviewLang === 'string'
+        ? resolveUiLocaleForInterview(body.interviewLang)
         : 'en';
     const konfrontation: KonfrontationLevel =
       typeof body.konfrontation === 'string' &&
@@ -84,9 +82,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Valid age (10–120) is required.' }, { status: 400 });
     }
 
-    // Resume existing session when the exact same name is entered (per Sykodoc beta behavior)
+    // Resume existing session when the exact same name AND language are entered
     if (!forceNew) {
-      const existing = findResumableSessionByName(user.id, name);
+      const existing = findResumableSessionByName(user.id, name, interviewLang);
       if (existing) {
         if (existing.status === 'paused') {
           existing.status = 'active';

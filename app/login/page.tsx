@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ShieldCheck,
   AlertCircle,
@@ -16,10 +16,24 @@ import { SiteHeader, SiteFooter } from '@/components/layout/site-header';
 
 type OAuthProvider = 'google' | 'line';
 
-export default function LoginPage() {
+function resolveSafeNextPath(raw: string | null): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) {
+    return '/session';
+  }
+  const allowedPrefixes = ['/admin', '/session'];
+  return allowedPrefixes.some(
+    (prefix) => raw === prefix || raw.startsWith(`${prefix}/`)
+  )
+    ? raw
+    : '/session';
+}
+
+function LoginPageContent() {
   const { t } = useLocale();
   const { isAuthenticated, login, register, completeOAuthTicket } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = resolveSafeNextPath(searchParams.get('next'));
 
   const [mode, setMode] = useState<'register' | 'login'>('register');
   const [displayName, setDisplayName] = useState('');
@@ -32,9 +46,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.replace('/session');
+      router.replace(nextPath);
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, nextPath, router]);
 
   useEffect(() => {
     const handleOAuthMessage = async (event: MessageEvent) => {
@@ -60,7 +74,7 @@ export default function LoginPage() {
           setError(result.error || t('auth.errorGeneric'));
           return;
         }
-        router.push('/session');
+        router.push(nextPath);
       } else if (payload.type === 'SYKODOC_OAUTH_ERROR') {
         setOauthBusy(null);
         setError(payload.error || t('auth.errorGeneric'));
@@ -69,7 +83,7 @@ export default function LoginPage() {
 
     window.addEventListener('message', handleOAuthMessage);
     return () => window.removeEventListener('message', handleOAuthMessage);
-  }, [completeOAuthTicket, router, t]);
+  }, [completeOAuthTicket, nextPath, router, t]);
 
   const handleOAuthStart = async (provider: OAuthProvider) => {
     setError(null);
@@ -148,7 +162,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push('/session');
+      router.push(nextPath);
     } finally {
       setSubmitting(false);
     }
@@ -383,5 +397,13 @@ export default function LoginPage() {
 
       <SiteFooter />
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-dvh" />}>
+      <LoginPageContent />
+    </Suspense>
   );
 }

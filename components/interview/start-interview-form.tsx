@@ -21,7 +21,7 @@ export function StartInterviewForm({ onStarted }: StartInterviewFormProps) {
   const [name, setName] = useState(user?.displayName ?? '');
   const [age, setAge] = useState('');
   const [gender, setGender] = useState('');
-  const [interviewLang, setInterviewLang] = useState<string>(locale);
+  const interviewLang = locale;
   const [konfrontation, setKonfrontation] = useState<KonfrontationLevel>('mittel');
   const [forschungConsent, setForschungConsent] = useState(false);
 
@@ -29,9 +29,9 @@ export function StartInterviewForm({ onStarted }: StartInterviewFormProps) {
   const [submittingMode, setSubmittingMode] = useState<'text' | 'voice' | null>(null);
 
   const handleLangChange = (code: string) => {
-    setInterviewLang(code);
-    // Synchronisiert UI-Sprachpaket und Gesprächssprache für alle 13 Sprachen
-    setLocale(resolveUiLocaleForInterview(code));
+    const resolved = resolveUiLocaleForInterview(code);
+    // Synchronisiert UI-Sprachpaket und Gesprächssprache für alle 14 Sprachen
+    setLocale(resolved);
   };
 
   const submitStart = async (mode: 'text' | 'voice') => {

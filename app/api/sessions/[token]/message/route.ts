@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveUiLocaleForInterview } from '@/lib/i18n/languages';
 import { requireAuthUser } from '@/lib/server/auth';
 import {
   generateCharacterReport,
@@ -33,10 +34,15 @@ export async function POST(
     const body = (await req.json()) as {
       text?: unknown;
       via?: unknown;
+      interviewLang?: unknown;
     };
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 4000) : '';
     const via: 'text' | 'dictation' | 'voice' =
       body.via === 'dictation' || body.via === 'voice' ? body.via : 'text';
+
+    if (typeof body.interviewLang === 'string' && body.interviewLang.trim()) {
+      session.interviewLang = resolveUiLocaleForInterview(body.interviewLang);
+    }
 
     if (!text) {
       return NextResponse.json({ error: 'Message text is required.' }, { status: 400 });

@@ -1,3 +1,4 @@
+import { getInterviewLanguage } from '@/lib/i18n/languages';
 import type { InterviewSession } from '@/lib/server/store';
 
 export type LiveTalkState =
@@ -10,6 +11,12 @@ export type LiveTalkState =
 
 export type VoiceGender = 'female' | 'male';
 export type VoiceProfile = 'gentle_female' | 'calm_male';
+
+export const DEFAULT_VOICE_PROFILE: VoiceProfile = 'gentle_female';
+
+export function isVoiceProfile(value: unknown): value is VoiceProfile {
+  return value === 'gentle_female' || value === 'calm_male';
+}
 
 export interface RealtimeSessionBootstrap {
   realtimeToken: string;
@@ -69,6 +76,7 @@ export class RealtimeVoiceClient {
   private state: LiveTalkState = 'disconnected';
   private muted = false;
   private voiceProfile: VoiceProfile = 'gentle_female';
+  private interviewLang: string | null = null;
 
   constructor(
     authFetch: (input: string, init?: RequestInit) => Promise<Response>,
@@ -97,6 +105,19 @@ export class RealtimeVoiceClient {
 
   public setVoiceGender(next: VoiceGender) {
     this.voiceProfile = next === 'male' ? 'calm_male' : 'gentle_female';
+  }
+
+  public setInterviewLang(nextLang: string) {
+    this.interviewLang = nextLang;
+    if (this.sessionInfo) {
+      const meta = getInterviewLanguage(nextLang);
+      this.sessionInfo = {
+        ...this.sessionInfo,
+        interviewLang: meta.code,
+        bcp47: meta.bcp47,
+        dir: meta.dir,
+      };
+    }
   }
 
   public async start(interviewToken: string): Promise<boolean> {
@@ -321,6 +342,7 @@ export class RealtimeVoiceClient {
         body: JSON.stringify({
           realtimeToken: this.sessionInfo.realtimeToken,
           interviewToken: this.sessionInfo.interviewToken,
+          interviewLang: this.interviewLang ?? this.sessionInfo.interviewLang,
           voiceProfile: this.voiceProfile,
           voiceGender: this.voiceProfile === 'calm_male' ? 'male' : 'female',
           ...payload,
@@ -329,7 +351,7 @@ export class RealtimeVoiceClient {
 
       const data = (await res.json()) as LiveTalkTurnResponse & { error?: string };
       if (!res.ok) {
-        throw new Error(data.error || 'Antwort konnte nicht verarbeitet werden.');
+        throw new Error(data.error || 'Could not process voice turn.');
       }
 
       this.callbacks.onTurnComplete(data);
@@ -341,6 +363,11 @@ export class RealtimeVoiceClient {
 
       if (data.audioBase64) {
         await this.playWavBase64(data.audioBase64, data.audioMimeType || 'audio/wav');
+      } else if (data.assistantReply) {
+        const langMeta = getInterviewLanguage(
+          this.interviewLang ?? data.session.interviewLang ?? this.sessionInfo.interviewLang
+        );
+        await this.speakFallbackText(data.assistantReply, langMeta.bcp47);
       }
 
       if (this.mediaStream && this.state !== 'disconnected') {
@@ -403,6 +430,29 @@ export class RealtimeVoiceClient {
     });
   }
 
+  private async speakFallbackText(text: string, langBcp47: string): Promise<void> {
+    if (
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window) ||
+      typeof window.SpeechSynthesisUtterance === 'undefined'
+    ) {
+      return;
+    }
+    this.stopAudioPlayback();
+    this.setState('speaking');
+    await new Promise<void>((resolve) => {
+      try {
+        const utterance = new window.SpeechSynthesisUtterance(text);
+        utterance.lang = langBcp47;
+        utterance.onend = () => resolve();
+        utterance.onerror = () => resolve();
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        resolve();
+      }
+    });
+  }
+
   private stopAudioPlayback() {
     if (this.activeAudioEl) {
       this.activeAudioEl.pause();
@@ -412,6 +462,13 @@ export class RealtimeVoiceClient {
     if (this.activeAudioUrl) {
       URL.revokeObjectURL(this.activeAudioUrl);
       this.activeAudioUrl = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore cancel errors
+      }
     }
   }
 

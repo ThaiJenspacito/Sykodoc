@@ -70,10 +70,13 @@ export function LanguageSwitcher({ className = '' }: { className?: string }) {
         <ul
           role="listbox"
           aria-label={t('lang.switchAria')}
-          className="absolute end-0 mt-2 w-52 max-h-80 overflow-y-auto rounded-2xl border border-[#1c2422]/12 bg-[#f8faf9]/95 backdrop-blur-md p-1.5 shadow-lg z-50"
+          className="absolute end-0 mt-2 w-64 sm:w-[360px] max-h-[70dvh] overflow-y-auto rounded-2xl border border-[#1c2422]/12 bg-[#f8faf9]/95 backdrop-blur-md p-2 shadow-lg z-50 grid grid-cols-1 sm:grid-cols-2 gap-1"
         >
           {INTERVIEW_LANGUAGES.map((lang) => {
             const active = lang.code === locale;
+            const showEnglishHint =
+              lang.englishName.toLowerCase() !== lang.label.toLowerCase() &&
+              /[^\u0000-\u024F]/.test(lang.label);
             return (
               <li key={lang.code} role="option" aria-selected={active}>
                 <button
@@ -89,15 +92,26 @@ export function LanguageSwitcher({ className = '' }: { className?: string }) {
                       : 'text-[#1c2422] hover:bg-[#1c2422]/[0.06]'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 truncate">
+                  <span className="flex items-center gap-2 min-w-0">
                     <span
-                      className={`font-mono text-[11px] uppercase ${
+                      className={`font-mono text-[11px] uppercase shrink-0 ${
                         active ? 'text-[#f8faf9]/80' : 'text-[#54625e]'
                       }`}
                     >
                       {lang.shortLabel}
                     </span>
-                    <span className="truncate">{lang.label}</span>
+                    <span className="truncate">
+                      {lang.label}
+                      {showEnglishHint && (
+                        <span
+                          className={`ms-1.5 text-[11px] font-normal ${
+                            active ? 'text-[#f8faf9]/75' : 'text-[#54625e]'
+                          }`}
+                        >
+                          {lang.englishName.split(' ')[0]}
+                        </span>
+                      )}
+                    </span>
                   </span>
                   {active && (
                     <Check className="h-4 w-4 shrink-0" aria-hidden="true" />

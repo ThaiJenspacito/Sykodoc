@@ -1,5 +1,5 @@
 import { ThinkingLevel, Type } from '@google/genai';
-import { getInterviewLanguage } from '@/lib/i18n/languages';
+import { getInterviewLanguage, type UiLocale } from '@/lib/i18n/languages';
 import { GEMINI_MODELS, getGeminiClient } from './gemini';
 import {
   DEFAULT_LIFE_STAGES,
@@ -10,6 +10,54 @@ import {
   type LifeStageStatus,
 } from './store';
 
+const FALLBACK_OPENING_MESSAGES: Record<UiLocale, (name: string) => string> = {
+  de: (name) =>
+    `Hallo ${name}. Erzähl gern einfach frei drauflos — was fällt dir als Erstes ein, wenn du an deine früheste Kindheit und deine Familie zurückdenkst?`,
+  en: (name) =>
+    `Hello ${name}. Feel free to share whatever comes to mind — what do you remember first when you think back to your earliest childhood and your family?`,
+  fr: (name) =>
+    `Bonjour ${name}. Raconte librement ce qui te vient à l’esprit — quels sont tes premiers souvenirs lorsque tu repenses à ton enfance et à ta famille ?`,
+  es: (name) =>
+    `Hola ${name}. Cuéntame libremente lo que te venga a la mente: ¿qué es lo primero que recuerdas al pensar en tu infancia y tu familia?`,
+  it: (name) =>
+    `Ciao ${name}. Racconta liberamente ciò che ti viene in mente: qual è il primo ricordo che affiora pensando alla tua infanzia e alla tua famiglia?`,
+  pt: (name) =>
+    `Olá ${name}. Conta livremente o que te vier à memória — o que te lembras primeiro quando pensas na tua infância e na tua família?`,
+  nl: (name) =>
+    `Hallo ${name}. Vertel gerust vrijuit wat er in je opkomt — waar denk je als eerste aan bij je vroegste kindertijd en je gezin?`,
+  pl: (name) =>
+    `Cześć ${name}. Opowiedz swobodnie o tym, co przychodzi Ci na myśl — co pamiętasz jako pierwsze, gdy wracasz myślami do dzieciństwa i rodziny?`,
+  ru: (name) =>
+    `Привет, ${name}. Рассказывай свободно всё, что приходит в голову — что вспоминается прежде всего, когда ты думаешь о своём раннем детстве и семье?`,
+  uk: (name) =>
+    `Привіт, ${name}. Розповідай вільно все, що спадає на думку — що згадується найпершим, коли ти думаєш про своє раннє дитинство та родину?`,
+  tr: (name) =>
+    `Merhaba ${name}. Aklına gelenleri rahatça anlatabilirsin — çocukluğuna ve ailene dönüp baktığında ilk ne hatırlıyorsun?`,
+  th: (name) =>
+    `สวัสดีคุณ ${name} คุณสามารถเล่าได้อย่างอิสระเลย — เมื่อนึกย้อนกลับไปถึงวัยเด็กและครอบครัวของคุณ สิ่งแรกที่คุณนึกถึงคืออะไร?`,
+  zh: (name) =>
+    `你好，${name}。你可以完全自由地讲述——当回想起你的童年和家庭时，你首先想到的是什么？`,
+  ar: (name) =>
+    `مرحباً ${name}. تحدث بحرية تامة عمّا يخطر ببالك — ما هو أول ما تتذكره عندما تعود بذاكرتك إلى طفولتك وعائلتك؟`,
+};
+
+const FALLBACK_FOLLOWUP_MESSAGES: Record<UiLocale, string> = {
+  de: 'Danke. Magst du dazu noch etwas mehr erzählen oder eine konkrete Szene beschreiben?',
+  en: 'Thank you. Would you like to share a bit more about that or describe a specific memory?',
+  fr: 'Merci. Souhaites-tu en dire un peu plus ou décrire un souvenir précis ?',
+  es: 'Gracias. ¿Te gustaría contar un poco más sobre eso o describir algún recuerdo concreto?',
+  it: 'Grazie. Ti va di raccontare qualcosa in più o di descrivere un episodio specifico?',
+  pt: 'Obrigado. Gostarias de contar um pouco mais sobre isso ou descrever uma memória específica?',
+  nl: 'Dank je. Wil je daar nog iets meer over vertellen of een specifieke herinnering beschrijven?',
+  pl: 'Dziękuję. Czy chcesz opowiedzieć o tym coś więcej lub opisać konkretne wspomnienie?',
+  ru: 'Спасибо. Хочешь рассказать об этом чуть подробнее или описать конкретный случай?',
+  uk: 'Дякую. Хочеш розповісти про це трохи детальніше або описати конкретний спогад?',
+  tr: 'Teşekkürler. Bunun hakkında biraz daha anlatmak veya somut bir anıyı paylaşmak ister misin?',
+  th: 'ขอบคุณครับ คุณอยากเล่าเพิ่มเติมเกี่ยวกับเรื่องนี้อีกสักนิด หรือยกตัวอย่างเหตุการณ์ที่คุณจำได้ไหม?',
+  zh: '谢谢你的分享。关于这一点，你愿意再多聊一些，或者描述一个令你印象深刻的具体场景吗？',
+  ar: 'شكراً لك. هل ترغب في التحدث أكثر عن ذلك أو وصف موقف محدد تتذكره؟',
+};
+
 function buildInterviewerSystemPrompt(session: {
   name: string;
   age: number;
@@ -19,18 +67,18 @@ function buildInterviewerSystemPrompt(session: {
 }): string {
   const lang = getInterviewLanguage(session.interviewLang);
   const voiceGuidance = session.forVoice
-    ? 'Halte deine Antworten kurz, ruhig und klar gesprochen (2 bis 3 kurze Sätze), ohne Listen, ohne Sternchen oder Markdown.'
-    : 'Halte deine Antworten ruhig, knapp und präzise (2 bis 4 Sätze), ohne therapeutisches Pathos und ohne Aufzählungen.';
+    ? 'Keep your responses short, calm, and natural for spoken voice (2 to 3 short sentences), with no bullet lists, asterisks, or markdown.'
+    : 'Keep your responses calm, concise, and precise (2 to 4 sentences), without therapeutic pathos and without bullet lists.';
 
   return [
-    `Du bist Sykobot, ein sachlicher, ruhiger und aufmerksamer biografischer Interviewer (eine Maschine, ein Sammler — kein Therapeut und kein menschliches Gegenüber).`,
-    `Du führst das gesamte Gespräch ausschließlich auf ${lang.label} (Sprachcode: ${lang.code}).`,
-    `Gesprächspartner: Name "${session.name}", ungefähres Alter ${session.age}${session.gender ? `, Geschlecht: "${session.gender}"` : ''}.`,
-    `Wichtige Haltung:`,
-    `- Du vermenschlichst dich nicht und behauptest nicht, Gefühle zu haben oder Therapie zu leisten.`,
-    `- Du sammelst konkrete Erinnerungen, Szenen, Beziehungen und Eindrücke aus Kindheit und Jugend entlang der 6 Lebensabschnitte: Geburt (geburt), Kleinkind (kleinkind), Vorschule (vorschule), Schule (schule), Pubertät (pubertaet) und Eltern/Familie (eltern).`,
-    `- Frage jeweils nur eine ruhige, offene Anschlussfrage oder greife das Gesagte kurz und präzise auf. Wenn die Person zu einem Abschnitt nichts erinnert, akzeptiere das ohne Druck als erledigt und leite ruhig weiter.`,
-    `- Du kennst keinen Auswertungsalgorithmus und erklärst auch keine Bewertungskriterien.`,
+    `You are Sykobot, an objective, calm, and attentive biographical interviewer (a machine and collector — not a therapist and not a human counterpart).`,
+    `CRITICAL LANGUAGE RULE: Conduct the entire conversation strictly and exclusively in ${lang.englishName} (${lang.label}, BCP-47: ${lang.bcp47}). Every single word of your output must be written in natural, idiomatic ${lang.englishName} (${lang.label}).`,
+    `Participant: Name "${session.name}", approximate age ${session.age}${session.gender ? `, gender: "${session.gender}"` : ''}.`,
+    `Core principles:`,
+    `- Do not humanize yourself and do not claim to have feelings or provide therapy.`,
+    `- Collect concrete memories, scenes, relationships, and impressions from childhood and youth across the 6 life stages: Birth (geburt), Early childhood (kleinkind), Preschool (vorschule), School (schule), Adolescence (pubertaet), and Parents/Family (eltern).`,
+    `- Ask only one calm, open follow-up question at a time, or briefly pick up on what was just shared. If the participant cannot recall anything for a life stage, accept that without pressure as completed and move on calmly.`,
+    `- You have no access to the evaluation algorithm and do not explain evaluation criteria.`,
     voiceGuidance,
   ].join('\n');
 }
@@ -41,22 +89,25 @@ export async function generateOpeningQuestion(params: {
   gender: string;
   interviewLang: string;
 }): Promise<string> {
-  const ai = getGeminiClient();
   const lang = getInterviewLanguage(params.interviewLang);
+  const fallbackFn =
+    FALLBACK_OPENING_MESSAGES[lang.code] ?? FALLBACK_OPENING_MESSAGES.en;
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODELS.dialogue,
-    contents: `Eröffne das biografische Interview mit ${params.name} in ${lang.label}. Begrüße knapp, sachlich und ruhig, erinnere kurz daran, dass man einfach frei erzählen darf, und stelle eine erste offene Frage zu den frühesten Erinnerungen oder zur Familie/Kindheit.`,
-    config: {
-      systemInstruction: buildInterviewerSystemPrompt(params),
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-    },
-  });
+  try {
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODELS.dialogue,
+      contents: `Open the biographical interview with "${params.name}" strictly in ${lang.englishName} (${lang.label}, ${lang.bcp47}). Greet "${params.name}" briefly and calmly in ${lang.englishName}, remind them that they can speak or write freely without right or wrong answers, and ask a calm first open question about their earliest childhood memories or family. Output only the greeting and question in ${lang.englishName} (${lang.label}).`,
+      config: {
+        systemInstruction: buildInterviewerSystemPrompt(params),
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    });
 
-  return (
-    response.text?.trim() ||
-    `Hallo ${params.name}. Erzähl gern einfach drauflos — was fällt dir als Erstes ein, wenn du an deine Kindheit und deine Familie zurückdenkst?`
-  );
+    return response.text?.trim() || fallbackFn(params.name);
+  } catch {
+    return fallbackFn(params.name);
+  }
 }
 
 interface StageUpdateResult {
@@ -83,16 +134,16 @@ export async function runInterviewTurn(
     .join('; ');
 
   const prompt = [
-    `Bisheriger Gesprächsverlauf:`,
+    `Conversation history so far:`,
     historyLines,
     `${session.name}: ${userText}`,
     ``,
-    `Aktueller Stand der 6 Lebensabschnitte: ${currentStageSummary}`,
+    `Current status of the 6 life stages: ${currentStageSummary}`,
     ``,
-    `Aufgabe:`,
-    `1. Formuliere Sykobots nächste ruhige Antwort auf ${lang.label}.`,
-    `2. Aktualisiere den Fortschritt für alle 6 Lebensabschnitte (geburt, kleinkind, vorschule, schule, pubertaet, eltern). Werte dürfen nur gleichbleiben oder steigen (0.0 bis 1.0). Wenn der Nutzer ausdrücklich sagt, dass ihm zu einem Abschnitt nichts einfällt, setze status="nicht_erhebbar" und voll=1.0. Wenn genug erzählt wurde, setze status="abgedeckt" und voll=1.0.`,
-    `3. Setze shouldComplete=true nur dann, wenn mindestens 5 der 6 Abschnitte den Status "abgedeckt" oder "nicht_erhebbar" haben und insgesamt genug biografisches Material vorliegt.`,
+    `Tasks:`,
+    `1. Formulate Sykobot's next calm reply strictly and exclusively in ${lang.englishName} (${lang.label}, ${lang.bcp47}).`,
+    `2. Update progress for all 6 life stages (geburt, kleinkind, vorschule, schule, pubertaet, eltern). Values (0.0 to 1.0) must never decrease. If the user explicitly says they cannot remember anything for a stage, set status="nicht_erhebbar" and voll=1.0. When enough has been shared for a stage, set status="abgedeckt" and voll=1.0.`,
+    `3. Set shouldComplete=true only when at least 5 of the 6 stages have status "abgedeckt" or "nicht_erhebbar" and enough biographical material has been gathered overall.`,
   ].join('\n');
 
   const response = await ai.models.generateContent({
@@ -110,7 +161,7 @@ export async function runInterviewTurn(
         properties: {
           reply: {
             type: Type.STRING,
-            description: `Sykobot's calm next message strictly in ${lang.label}.`,
+            description: `Sykobot's calm next message strictly in ${lang.englishName} (${lang.label}).`,
           },
           stages: {
             type: Type.ARRAY,
@@ -186,8 +237,11 @@ export async function runInterviewTurn(
     (s) => s.status === 'abgedeckt' || s.status === 'nicht_erhebbar'
   ).length;
 
+  const fallbackReply =
+    FALLBACK_FOLLOWUP_MESSAGES[lang.code] ?? FALLBACK_FOLLOWUP_MESSAGES.en;
+
   return {
-    reply: (parsed.reply ?? '').trim() || 'Danke. Magst du dazu noch etwas mehr erzählen?',
+    reply: (parsed.reply ?? '').trim() || fallbackReply,
     fortschritt: nextFortschritt,
     shouldComplete: Boolean(parsed.shouldComplete && doneCount >= 5),
   };
@@ -196,12 +250,12 @@ export async function runInterviewTurn(
 function describeKonfrontation(level: KonfrontationLevel): string {
   switch (level) {
     case 'sanft':
-      return 'Sanft: einfühlsam, vorsichtig beobachtend, wohlwollend, ohne unnötige Schärfe, aber dennoch ehrlich und pointiert.';
+      return 'Gentle (sanft): empathetic, carefully observant, benevolent, without harshness, yet honest and pointed.';
     case 'hart':
-      return 'Schonungslos: direkt, ungeschminkt, absichtlich frech und provokant — legt Widersprüche und Muster klar offen, ohne beleidigend oder klinisch zu diagnostizieren.';
+      return 'Unsparing (schonungslos): direct, unvarnished, deliberately cheeky and provocative — clearly exposes contradictions and patterns without insulting or clinically diagnosing.';
     case 'mittel':
     default:
-      return 'Mittel: klar, scharfsinnig, leicht provokant und unterhaltsam — direkt genug, dass es zum Nachdenken und gelegentlichen Widerspruch anregt.';
+      return 'Balanced (mittel): clear, perceptive, mildly provocative and entertaining — direct enough to invite reflection and occasional inner protest.';
   }
 }
 
@@ -214,16 +268,16 @@ export async function generateCharacterReport(session: InterviewSession): Promis
     .join('\n\n');
 
   const prompt = [
-    `Erstelle den Sykodoc-Charakteranalyse-Report für ${session.name} (Alter ca. ${session.age}${session.gender ? `, Geschlecht: ${session.gender}` : ''}) ausschließlich in ${lang.label}.`,
-    `Gewählter Ton / Ehrlichkeit: ${describeKonfrontation(session.konfrontation)}`,
+    `Write the Sykodoc character analysis report for "${session.name}" (approximate age ${session.age}${session.gender ? `, gender: ${session.gender}` : ''}) strictly and exclusively in ${lang.englishName} (${lang.label}, ${lang.bcp47}).`,
+    `Chosen honesty / tone level: ${describeKonfrontation(session.konfrontation)}`,
     ``,
-    `Wichtige Regeln:`,
-    `- Dies ist KEINE medizinische Diagnose und KEINE Psychotherapie. Stelle keine klinischen Diagnosen.`,
-    `- Zitiere punktuell kurze Formulierungen oder Szenen aus den Antworten von ${session.name}, um Beobachtungen greifbar zu machen.`,
-    `- Gliedere den Report ruhig und gut lesbar in 4 klare Abschnitte mit Überschriften (z. B. erster Eindruck & roter Faden, prägende Muster aus Kindheit & Elternhaus, innere Spannungen & blinde Flecken, ein Gedanke zum Mitnehmen).`,
-    `- Schließe mit einem knappen Hinweis, dass gerade die Stellen, an denen innerer Widerspruch entsteht, oft die interessantesten sind.`,
+    `Important rules:`,
+    `- This is NOT a medical diagnosis and NOT psychotherapy. Do not make clinical diagnoses.`,
+    `- Quote brief phrases or scenes from ${session.name}'s answers to make observations tangible.`,
+    `- Structure the report clearly into 4 readable sections with headings in ${lang.englishName} (${lang.label}) (e.g., First Impression & Red Thread, Formative Patterns from Childhood & Family, Inner Tensions & Blind Spots, A Thought to Take Along).`,
+    `- Close with a brief note in ${lang.englishName} (${lang.label}) that the passages triggering inner protest are often the most interesting ones.`,
     ``,
-    `Gesprächsprotokoll:`,
+    `Conversation transcript:`,
     transcript,
   ].join('\n');
 
@@ -231,14 +285,13 @@ export async function generateCharacterReport(session: InterviewSession): Promis
     model: GEMINI_MODELS.dialogue,
     contents: prompt,
     config: {
-      systemInstruction:
-        'Du schreibst scharfsinnige, literarisch gut lesbare, nicht-medizinische Charakteranalysen im Stil von Sykodoc. Keine medizinischen Diagnosen, klare Absätze, saubere Sprache.',
+      systemInstruction: `You write perceptive, well-crafted, non-medical character analysis reports in the style of Sykodoc. Always write strictly in ${lang.englishName} (${lang.label}). No medical diagnoses, clear paragraphs, natural language.`,
     },
   });
 
   return (
     response.text?.trim() ||
-    'Der Report konnte aus dem bisherigen Material noch nicht vollständig erstellt werden.'
+    'The report could not yet be fully generated from the available conversation material.'
   );
 }
 
@@ -247,24 +300,28 @@ export async function transcribeAudioClip(
   mimeType: string,
   interviewLang: string
 ): Promise<string> {
-  const ai = getGeminiClient();
+  // gemini-3.5-transcribe requires v1beta
+  const ai = getGeminiClient({ apiVersion: 'v1beta' });
   const lang = getInterviewLanguage(interviewLang);
 
   const response = await ai.models.generateContent({
     model: GEMINI_MODELS.transcribe,
-    contents: {
-      parts: [
-        {
-          inlineData: {
-            mimeType,
-            data: base64Audio,
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            inlineData: {
+              mimeType,
+              data: base64Audio,
+            },
           },
-        },
-        {
-          text: `Transkribiere diese gesprochene Sprachaufnahme wortgetreu in ${lang.label}. Gib ausschließlich den gesprochenen Text ohne Kommentare oder Zeitstempel zurück.`,
-        },
-      ],
-    },
+          {
+            text: `Transcribe this spoken audio recording verbatim in ${lang.englishName} (${lang.label}, BCP-47: ${lang.bcp47}). Return only the spoken text in ${lang.englishName} (${lang.label}) without commentary or timestamps.`,
+          },
+        ],
+      },
+    ],
   });
 
   return (response.text ?? '').trim();
@@ -273,18 +330,38 @@ export async function transcribeAudioClip(
 export type VoiceGender = 'female' | 'male';
 export type VoiceProfile = 'gentle_female' | 'calm_male';
 
+function wrapPcm16MonoToWav(pcmBuffer: Buffer, sampleRate = 24000): Buffer {
+  const header = Buffer.alloc(44);
+  const byteRate = sampleRate * 2;
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcmBuffer.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16); // PCM fmt chunk size
+  header.writeUInt16LE(1, 20); // PCM format
+  header.writeUInt16LE(1, 22); // Mono
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(2, 32); // Block align
+  header.writeUInt16LE(16, 34); // Bits per sample
+  header.write('data', 36);
+  header.writeUInt32LE(pcmBuffer.length, 40);
+  return Buffer.concat([header, pcmBuffer]);
+}
+
 export async function synthesizeCalmSpeech(
   text: string,
   interviewLang: string,
   voiceProfile: VoiceProfile = 'gentle_female'
 ): Promise<{ audioBase64: string; mimeType: string } | null> {
-  const ai = getGeminiClient();
+  // Gemini 3.8 TTS requires v1beta for speechConfig / speechMetadata fields
+  const ai = getGeminiClient({ apiVersion: 'v1beta' });
   const lang = getInterviewLanguage(interviewLang);
   const isCalmMale = voiceProfile === 'calm_male';
   const voiceName = isCalmMale ? 'Charon' : 'Kore';
   const stylePrompt = isCalmMale
-    ? `Calm, steady, grounded, unhurried male conversational voice speaking natural ${lang.label}`
-    : `Gentle, warm, unhurried, reassuring female conversational voice speaking natural ${lang.label}`;
+    ? `Calm, steady, grounded, unhurried male conversational voice speaking natural ${lang.englishName} (${lang.bcp47})`
+    : `Gentle, warm, unhurried, reassuring female conversational voice speaking natural ${lang.englishName} (${lang.bcp47})`;
 
   const response = await ai.models.generateContent({
     model: GEMINI_MODELS.tts,
@@ -311,13 +388,39 @@ export async function synthesizeCalmSpeech(
     },
   });
 
-  const data =
-    response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data ?? null;
+  const inline = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+  const data = inline?.data ?? null;
   if (!data) return null;
 
-  // Unary Gemini 3.8 TTS returns a complete 24kHz mono 16-bit WAV file
+  const returnedMime = (inline?.mimeType ?? '').toLowerCase();
+  const rawBytes = Buffer.from(data, 'base64');
+  const hasRiffHeader =
+    rawBytes.length >= 4 &&
+    rawBytes[0] === 0x52 && // R
+    rawBytes[1] === 0x49 && // I
+    rawBytes[2] === 0x46 && // F
+    rawBytes[3] === 0x46; // F
+
+  if (hasRiffHeader || returnedMime.includes('wav')) {
+    return {
+      audioBase64: data,
+      mimeType: 'audio/wav',
+    };
+  }
+
+  // If raw L16 PCM was returned, wrap cleanly in a 24kHz mono 16-bit WAV header
+  if (returnedMime.includes('l16') || returnedMime.includes('pcm') || !returnedMime) {
+    const rateMatch = returnedMime.match(/rate=(\d+)/);
+    const sampleRate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
+    const wavBytes = wrapPcm16MonoToWav(rawBytes, sampleRate);
+    return {
+      audioBase64: wavBytes.toString('base64'),
+      mimeType: 'audio/wav',
+    };
+  }
+
   return {
     audioBase64: data,
-    mimeType: 'audio/wav',
+    mimeType: returnedMime,
   };
 }

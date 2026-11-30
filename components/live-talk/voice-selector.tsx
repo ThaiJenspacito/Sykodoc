@@ -105,6 +105,13 @@ const VOICE_COPY: Record<UiLocale, LocalizedVoiceCopy> = {
     calmMale: 'เสียงผู้ชายสงบ',
     calmMaleHint: 'โทนเสียงสุขุม มั่นคง',
   },
+  zh: {
+    legend: '助手语音',
+    gentleFemale: '温和女声',
+    gentleFemaleHint: '温暖、从容的语调',
+    calmMale: '沉稳男声',
+    calmMaleHint: '平和、踏实的语调',
+  },
   ar: {
     legend: 'صوت المساعد',
     gentleFemale: 'صوت أنثوي هادئ',

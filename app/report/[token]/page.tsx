@@ -8,6 +8,8 @@ import { getInterviewLanguage } from '@/lib/i18n/languages';
 import type { TranslationKey } from '@/lib/i18n/dictionaries';
 import { useLocale } from '@/components/providers/locale-provider';
 import { SiteHeader, SiteFooter } from '@/components/layout/site-header';
+import { ReadAloudButton } from '@/components/accessibility/read-aloud-button';
+import { getReadAloudCopy } from '@/lib/accessibility/read-aloud';
 
 interface PublicReportData {
   token: string;
@@ -23,7 +25,8 @@ interface PublicReportData {
 export default function ReportPage() {
   const params = useParams<{ token: string }>();
   const token = params?.token;
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const readCopy = getReadAloudCopy(locale);
 
   const [report, setReport] = useState<PublicReportData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,19 +89,32 @@ export default function ReportPage() {
           </div>
         ) : (
           <article className="glass-panel rounded-3xl p-6 sm:p-10 space-y-7">
-            <header className="space-y-2 border-b border-[#1c2422]/10 pb-6">
-              <p className="text-xs font-medium text-[#54625e]">
-                {t('report.participantLabel')} {report.name} · {report.age} ·{' '}
-                {t('report.toneLabel')}:{' '}
-                {report.konfrontation === 'sanft'
-                  ? t('konf.sanft')
-                  : report.konfrontation === 'hart'
-                  ? t('konf.hart')
-                  : t('konf.mittel')}
-              </p>
-              <h1 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-[#1c2422]">
-                {t('report.pageTitle')}
-              </h1>
+            <header className="flex flex-col gap-4 border-b border-[#1c2422]/10 pb-6 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-[#54625e]">
+                  {t('report.participantLabel')} {report.name} · {report.age} ·{' '}
+                  {t('report.toneLabel')}:{' '}
+                  {report.konfrontation === 'sanft'
+                    ? t('konf.sanft')
+                    : report.konfrontation === 'hart'
+                    ? t('konf.hart')
+                    : t('konf.mittel')}
+                </p>
+                <h1 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-[#1c2422]">
+                  {t('report.pageTitle')}
+                </h1>
+              </div>
+
+              {report.reportStatus === 'ready' && report.reportContent && (
+                <ReadAloudButton
+                  id={`report-${report.token}`}
+                  text={report.reportContent}
+                  speechLang={langMeta?.bcp47}
+                  title={t('report.pageTitle')}
+                  label={readCopy.readReport}
+                  variant="button"
+                />
+              )}
             </header>
 
             {report.reportStatus !== 'ready' || !report.reportContent ? (

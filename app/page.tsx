@@ -10,14 +10,57 @@ import stillnessGlassImg from '@/src/assets/images/sykodoc_stillness_glass_17959
 import { useLocale } from '@/components/providers/locale-provider';
 import { useAuth } from '@/components/providers/auth-provider';
 import { SiteHeader, SiteFooter } from '@/components/layout/site-header';
+import { ReadAloudButton } from '@/components/accessibility/read-aloud-button';
+import { getReadAloudCopy } from '@/lib/accessibility/read-aloud';
 
 export default function HomePage() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { isAuthenticated } = useAuth();
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [stillnessImgFailed, setStillnessImgFailed] = useState(false);
 
   const startHref = isAuthenticated ? '/session' : '/login';
+  const readCopy = getReadAloudCopy(locale);
+
+  const howText = [
+    t('how.title'),
+    t('how.1'),
+    t('how.2'),
+    t('how.3'),
+    t('how.4'),
+  ].join('\n');
+
+  const machineText = [
+    t('machine.title'),
+    t('machine.1'),
+    t('machine.2'),
+    t('machine.3'),
+  ].join('\n');
+
+  const knowText = [
+    t('know.title'),
+    t('know.1'),
+    t('know.2'),
+    t('know.3'),
+    t('know.4'),
+    t('know.5'),
+  ].join('\n');
+
+  const privacyText = [
+    t('daten.title'),
+    t('daten.1'),
+    t('daten.consentCaption'),
+    t('daten.consent'),
+  ].join('\n');
+
+  const fullPageText = [
+    t('intro.title'),
+    t('intro.sub'),
+    howText,
+    machineText,
+    knowText,
+    privacyText,
+  ].join('\n\n');
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -50,7 +93,7 @@ export default function HomePage() {
                 </p>
               </div>
 
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center pt-2">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center pt-2">
                 <Link
                   href={startHref}
                   className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl bg-[#2c4a43] px-6 py-3 text-sm font-medium text-[#f8faf9] hover:bg-[#213833] transition-colors"
@@ -66,6 +109,14 @@ export default function HomePage() {
                   <span>{t('intro.jump')}</span>
                   <ArrowDown className="h-4 w-4 shrink-0 text-[#54625e]" aria-hidden="true" />
                 </a>
+
+                <ReadAloudButton
+                  id="landing-full-page"
+                  text={fullPageText}
+                  title={t('intro.title')}
+                  label={readCopy.readPage}
+                  variant="button"
+                />
               </div>
             </motion.div>
 
@@ -103,9 +154,17 @@ export default function HomePage() {
           className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 scroll-mt-20"
         >
           <div className="glass-panel rounded-3xl p-6 sm:p-10 space-y-8">
-            <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-[#1c2422]">
-              01. {t('how.title')}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-[#1c2422]">
+                01. {t('how.title')}
+              </h2>
+              <ReadAloudButton
+                id="landing-how"
+                text={howText}
+                title={t('how.title')}
+                variant="compact"
+              />
+            </div>
 
             <ol className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
               {(['how.1', 'how.2', 'how.3', 'how.4'] as const).map(
@@ -134,9 +193,17 @@ export default function HomePage() {
               id="machine"
               className="glass-panel rounded-3xl p-6 sm:p-9 lg:col-span-5 space-y-6 scroll-mt-20"
             >
-              <h2 className="font-display text-3xl font-medium tracking-tight text-[#1c2422]">
-                02. {t('machine.title')}
-              </h2>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h2 className="font-display text-3xl font-medium tracking-tight text-[#1c2422]">
+                  02. {t('machine.title')}
+                </h2>
+                <ReadAloudButton
+                  id="landing-machine"
+                  text={machineText}
+                  title={t('machine.title')}
+                  variant="compact"
+                />
+              </div>
               <div className="space-y-4 text-base leading-relaxed text-[#1c2422]/90">
                 <p>{t('machine.1')}</p>
                 <p>{t('machine.2')}</p>
@@ -148,9 +215,17 @@ export default function HomePage() {
               id="know"
               className="glass-panel rounded-3xl p-6 sm:p-9 lg:col-span-7 space-y-6 scroll-mt-20"
             >
-              <h2 className="font-display text-3xl font-medium tracking-tight text-[#1c2422]">
-                03. {t('know.title')}
-              </h2>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h2 className="font-display text-3xl font-medium tracking-tight text-[#1c2422]">
+                  03. {t('know.title')}
+                </h2>
+                <ReadAloudButton
+                  id="landing-know"
+                  text={knowText}
+                  title={t('know.title')}
+                  variant="compact"
+                />
+              </div>
               <ul className="space-y-4 text-base leading-relaxed text-[#1c2422]/90">
                 {(['know.1', 'know.2', 'know.3', 'know.4', 'know.5'] as const).map(
                   (key, idx) => (
@@ -197,9 +272,17 @@ export default function HomePage() {
 
             <div className="glass-panel rounded-3xl p-6 sm:p-10 lg:col-span-7 flex flex-col justify-between gap-6">
               <div className="space-y-4">
-                <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-[#1c2422]">
-                  04. {t('daten.title')}
-                </h2>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-[#1c2422]">
+                    04. {t('daten.title')}
+                  </h2>
+                  <ReadAloudButton
+                    id="landing-privacy"
+                    text={privacyText}
+                    title={t('daten.title')}
+                    variant="compact"
+                  />
+                </div>
                 <p className="text-base leading-relaxed text-[#1c2422]/90">
                   {t('daten.1')}
                 </p>

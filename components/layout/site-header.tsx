@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut } from 'lucide-react';
+import { Lock, LogOut } from 'lucide-react';
 import { useLocale } from '@/components/providers/locale-provider';
 import { useAuth } from '@/components/providers/auth-provider';
 import { LanguageSwitcher } from './language-switcher';
@@ -91,20 +91,26 @@ export function SiteHeader({ variant = 'public' }: SiteHeaderProps) {
               {t('workspace.tabLiveTalk')}
             </Link>
             <Link
-              href="/admin"
-              className={`transition-colors whitespace-nowrap shrink-0 ${
-                pathname === '/admin'
-                  ? 'text-[#1c2422] underline underline-offset-8 decoration-[#2c4a43]/50'
-                  : 'hover:text-[#1c2422]'
-              }`}
-            >
-              Admin Board
-            </Link>
-            <Link
               href="/"
               className="hover:text-[#1c2422] transition-colors whitespace-nowrap shrink-0"
             >
               {t('nav.backHome')}
+            </Link>
+            <span
+              aria-hidden="true"
+              className="h-3.5 w-px bg-[#1c2422]/15"
+            />
+            <Link
+              href="/admin"
+              aria-label="Admin"
+              className={`inline-flex items-center gap-1.5 text-xs transition-colors whitespace-nowrap shrink-0 ${
+                pathname === '/admin'
+                  ? 'text-[#1c2422] underline underline-offset-8 decoration-[#2c4a43]/50'
+                  : 'text-[#54625e]/75 hover:text-[#1c2422]'
+              }`}
+            >
+              <Lock className="h-3 w-3 opacity-75" aria-hidden="true" />
+              <span>Admin</span>
             </Link>
           </nav>
         )}
@@ -144,7 +150,7 @@ export function SiteFooter() {
     <footer className="border-t border-[#1c2422]/8 py-10 mt-16">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 text-sm text-[#54625e] sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>{t('footer.note')}</p>
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <Link href="/#know" className="hover:text-[#1c2422] transition-colors">
             {t('nav.know')}
           </Link>
@@ -153,6 +159,18 @@ export function SiteFooter() {
           </Link>
           <Link href="/login" className="hover:text-[#1c2422] transition-colors">
             {t('nav.login')}
+          </Link>
+          <span
+            aria-hidden="true"
+            className="hidden sm:inline-block h-3 w-px bg-[#1c2422]/15"
+          />
+          <Link
+            href="/admin"
+            aria-label="Admin"
+            className="inline-flex min-h-[44px] items-center gap-1.5 text-xs text-[#54625e]/70 hover:text-[#1c2422] transition-colors"
+          >
+            <Lock className="h-3 w-3 opacity-70" aria-hidden="true" />
+            <span>Admin</span>
           </Link>
         </div>
       </div>

@@ -63,6 +63,46 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dir = getInterviewLanguage(locale).dir;
   }, [locale]);
 
+  useEffect(() => {
+    const RELOAD_GUARD_KEY = 'sykodoc_chunk_reload_ts';
+    const maybeRecoverFromChunkError = (msg: string) => {
+      if (
+        msg.includes('ChunkLoadError') ||
+        msg.includes('Loading chunk') ||
+        msg.includes('Failed to fetch dynamically imported module')
+      ) {
+        try {
+          const last = Number(window.sessionStorage.getItem(RELOAD_GUARD_KEY) || '0');
+          const now = Date.now();
+          if (now - last > 10000) {
+            window.sessionStorage.setItem(RELOAD_GUARD_KEY, String(now));
+            window.location.reload();
+          }
+        } catch {
+          window.location.reload();
+        }
+      }
+    };
+
+    const onError = (event: ErrorEvent) => {
+      const msg = `${event.error?.name || ''} ${event.error?.message || event.message || ''}`;
+      maybeRecoverFromChunkError(msg);
+    };
+
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      const msg = `${reason?.name || ''} ${reason?.message || String(reason || '')}`;
+      maybeRecoverFromChunkError(msg);
+    };
+
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onUnhandledRejection);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onUnhandledRejection);
+    };
+  }, []);
+
   const setLocale = useCallback((next: UiLocale) => {
     inMemoryLocale = next;
     if (typeof document !== 'undefined') {

@@ -15,8 +15,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-plus-jakarta), var(--font-noto-thai), var(--font-noto-sc), "PingFang SC", "Microsoft YaHei", "Thonburi", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cormorant), var(--font-noto-thai), var(--font-noto-sc), Georgia, "Times New Roman", serif;
   --font-mono: var(--font-ibm-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -34,6 +34,23 @@ body {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Prevent negative letter-spacing and tight leading from clipping Thai tone marks & vowels */
+html[lang="th"] body,
+html[lang="th"] .font-display,
+:lang(th) {
+  font-family: var(--font-noto-thai), var(--font-plus-jakarta), "Thonburi", "Leelawadee UI", sans-serif;
+  letter-spacing: 0em !important;
+  line-height: 1.75;
+}
+
+html[lang="zh"] body,
+html[lang="zh"] .font-display,
+:lang(zh) {
+  font-family: var(--font-noto-sc), var(--font-plus-jakarta), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0.01em;
+  line-height: 1.75;
 }
 
 /* Subtle mineral alabaster-sage backdrop so glassmorphism surfaces have gentle depth without noise */

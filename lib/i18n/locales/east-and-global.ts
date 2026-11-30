@@ -1,7 +1,7 @@
 import type { TranslationKey } from '../dictionaries';
 
 export const EAST_AND_GLOBAL_DICTIONARIES: Record<
-  'pl' | 'ru' | 'uk' | 'tr' | 'th' | 'ar',
+  'pl' | 'ru' | 'uk' | 'tr' | 'th' | 'zh' | 'ar',
   Record<TranslationKey, string>
 > = {
   pl: {
@@ -845,7 +845,7 @@ export const EAST_AND_GLOBAL_DICTIONARIES: Record<
       'Sykodoc · บทสัมภาษณ์วิเคราะห์บุคลิกภาพ · ไม่ใช่บริการทางการแพทย์หรือการบำบัด',
 
     'intro.title': 'ทดลองวิเคราะห์บุคลิกภาพ — ฟรี',
-    'intro.meta': 'Sykodoc · Sykobot · 13 ภาษา · ข้อความและ Live-Talk',
+    'intro.meta': 'Sykodoc · Sykobot · 14 ภาษา · ข้อความและ Live-Talk',
     'intro.sub':
       'บทสนทนาเกี่ยวกับวัยเด็กและวัยรุ่นของคุณ พร้อมรายงานตอนท้ายที่จะทำให้คุณสงสัยว่า: คอมพิวเตอร์รู้จักฉันดีขนาดนี้ได้อย่างไร?',
     'intro.jump': 'ไปที่จุดเริ่มต้นทันที',
@@ -899,7 +899,7 @@ export const EAST_AND_GLOBAL_DICTIONARIES: Record<
     'age.placeholder': 'เช่น 34',
     'age.missing': 'กรุณาระบุอายุโดยประมาณ (ระหว่าง 10 ถึง 120 ปี)',
     'field.gender': 'เพศ',
-    'gender.placeholder': 'ตามที่คุณเรียกตัวเอง (ไม่บังคับ)',
+    'gender.placeholder': 'ตามที่คุณระบุเอง (ไม่บังคับ)',
     'field.language': 'ภาษาที่ใช้สนทนา',
     'field.konfrontation': 'ต้องการให้รายงานตรงไปตรงมาแค่ไหน?',
     'konf.sanft': 'อ่อนโยน',
@@ -915,11 +915,11 @@ export const EAST_AND_GLOBAL_DICTIONARIES: Record<
     'fortschritt.hint':
       'หัวข้อที่คุณเล่าไปแล้ว นี่ไม่ใช่รายการที่ต้องทำให้ครบ — หากนึกไม่ออกเกี่ยวกับช่วงใด เพียงบอกมาได้เลยก็จะถือว่าผ่านแล้ว',
     'abschnitt.geburt': 'การเกิด',
-    'abschnitt.kleinkind': 'วัยเตาะแตะ',
-    'abschnitt.vorschule': 'ก่อนวัยเรียน',
+    'abschnitt.kleinkind': 'วัยทารกและเตาะแตะ',
+    'abschnitt.vorschule': 'วัยก่อนเรียน',
     'abschnitt.schule': 'วัยเรียน',
     'abschnitt.pubertaet': 'วัยรุ่น',
-    'abschnitt.eltern': 'พ่อแม่',
+    'abschnitt.eltern': 'พ่อแม่และครอบครัว',
     'btn.send': 'ส่ง',
     'btn.pause': 'พักไว้ก่อน',
     'btn.resume': 'ทำต่อ',
@@ -929,9 +929,9 @@ export const EAST_AND_GLOBAL_DICTIONARIES: Record<
     'btn.copied': 'คัดลอกแล้ว!',
     'btn.notify': 'แจ้งเตือนฉัน',
     'btn.notified': 'บันทึกแล้ว',
-    'input.placeholder': 'คำตอบของคุณ...',
+    'input.placeholder': 'พิมพ์หรือพูดคำตอบของคุณ...',
     'input.dictate':
-      'ไม่ต้องพิมพ์ก็ได้: กดปุ่มไมโครโฟนตรงช่องนี้หรือบนแป้นพิมพ์มือถือเพื่อพูดเป็นข้อความ — คุณแก้ไขข้อความก่อนส่งได้เสมอ',
+      'ไม่ต้องพิมพ์ก็ได้: กดปุ่มไมโครโฟนตรงช่องนี้หรือบนแป้นพิมพ์มือถือเพื่อพูดเป็นข้อความภาษาไทย — คุณแก้ไขข้อความก่อนส่งได้เสมอ',
     'email.placeholder': 'you@example.com',
     'role.assistant': 'Sykobot',
     'role.user': 'คุณ',
@@ -973,8 +973,8 @@ export const EAST_AND_GLOBAL_DICTIONARIES: Record<
     'auth.guardLoading': 'กำลังตรวจสอบเซสชัน …',
     'auth.errorGeneric': 'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบข้อมูล',
     'auth.orContinueWith': 'หรือเข้าสู่ระบบด้วยบัญชี',
-    'auth.continueGoogle': 'เข้าสู่ระบบด้วย Google',
-    'auth.continueLine': 'เข้าสู่ระบบด้วย LINE',
+    'auth.continueGoogle': 'ดำเนินการต่อด้วย Google',
+    'auth.continueLine': 'ดำเนินการต่อด้วย LINE',
     'auth.oauthConnecting': 'กำลังเชื่อมต่อ …',
     'auth.popupBlocked':
       'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ กรุณาอนุญาตป๊อปอัปสำหรับเว็บไซต์นี้',
@@ -991,9 +991,9 @@ export const EAST_AND_GLOBAL_DICTIONARIES: Record<
     'workspace.statusPaused': 'พักไว้',
     'workspace.statusCompleted': 'เสร็จสิ้น',
 
-    'dictation.start': 'เริ่มพูดเป็นข้อความ',
-    'dictation.stop': 'หยุดการฟัง',
-    'dictation.idle': 'พร้อมรับเสียง',
+    'dictation.start': 'พูดเป็นข้อความ',
+    'dictation.stop': 'หยุดรับเสียง',
+    'dictation.idle': 'พร้อมรับเสียงภาษาไทย',
     'dictation.listening': 'กำลังฟัง … พูดได้อย่างสบายใจ',
     'dictation.error':
       'ไม่สามารถใช้ไมโครโฟนหรือระบบแปลงเสียงได้ — คุณยังพิมพ์ได้ตามปกติเสมอ',
@@ -1024,8 +1024,8 @@ export const EAST_AND_GLOBAL_DICTIONARIES: Record<
     'live.mutedNote': 'ไมโครโฟนถูกปิดเสียงอยู่',
     'live.listeningHint':
       'พูดในจังหวะของคุณเอง เมื่อพูดจบความคิดแล้วกด «ส่งคำตอบที่พูด»',
-    'live.showTranscript': 'แสดงบันทึกคำพูด',
-    'live.hideTranscript': 'ซ่อนบันทึกคำพูด',
+    'live.showTranscript': 'แสดงบันทึกการสนทนา',
+    'live.hideTranscript': 'ซ่อนบันทึกการสนทนา',
     'live.fallbackTitle': 'หรือพิมพ์ต่ออย่างเงียบๆ',
     'live.needSessionTitle': 'ตั้งค่าบทสนทนาก่อนเริ่ม',
     'live.needSessionBody':
@@ -1033,6 +1033,205 @@ export const EAST_AND_GLOBAL_DICTIONARIES: Record<
     'live.goToSetup': 'ตั้งค่าบทสนทนา',
     'live.switchToText': 'สลับไปโหมดข้อความ',
     'live.switchToVoice': 'สลับไปโหมด Live-Talk',
+  },
+
+  zh: {
+    'brand.name': 'Sykodoc',
+    'nav.how': '运作方式',
+    'nav.machine': '关于机器',
+    'nav.know': '重要须知',
+    'nav.privacy': '隐私保护',
+    'nav.login': '登录',
+    'nav.workspace': '个人空间',
+    'nav.logout': '退出登录',
+    'nav.backHome': '返回概览',
+    'lang.switchAria': '选择界面语言',
+    'footer.note':
+      'Sykodoc · 性格分析访谈 · 非医疗、心理咨询或治疗服务。',
+
+    'intro.title': '免费体验性格分析',
+    'intro.meta': 'Sykodoc · Sykobot · 14 种语言 · 文字与实时语音 (Live-Talk)',
+    'intro.sub':
+      '一场关于你童年与青春的安静对话，最后生成一份让你不禁发问的报告：计算机是怎么读懂我的？',
+    'intro.jump': '直接开始',
+    'intro.ctaPrimary': '在受保护空间开始访谈',
+    'intro.ctaSecondary': '了解运作方式',
+
+    'how.title': '运作方式',
+    'how.1':
+      '由你来讲述。尽可能多地谈谈你认为塑造了自己的事物——经历、困惑与性格特质。你主动分享得越多，最终的报告就越深刻。',
+    'how.2': '坦诚、自在地讲述即可——这里没有标准答案，也不分对错。',
+    'how.3': '当收集到足够的传记素材后，访谈会自动结束。',
+    'how.4':
+      '随后系统会为你生成专属评估报告（需几分钟）——可通过结束时获得的私人链接随时查阅，也可选择接收邮件提醒。',
+
+    'machine.title': '你正在与机器对话',
+    'machine.1':
+      '整场访谈完全由机器执行。如果你不把它拟人化，反而能获得最好的效果——它不是理解你情绪的倾听者，而是一位专注的收集者。',
+    'machine.2':
+      '负责访谈的程序无法访问评估算法。它不知道你的回答会被如何分析，也不会对此发表看法。',
+    'machine.3':
+      '因此，不必等待“最恰当的问题”。只要你觉得重要，随时都可以主动提起。',
+
+    'daten.title': '你的对话数据会如何处理',
+    'daten.1':
+      '默认设置：一旦完成的报告送达你手中，我们就会删除对话记录。在访谈进行期间，所有内容都会保留，方便你改天继续。目前每份报告在发送前会经过人工复核，对话记录保留至复核完成，随后彻底清除。保留下来的只有你的报告本身（其中会引用你的原话，这正是报告的意义所在）以及你的私人访问链接。',
+    'daten.consent':
+      '我愿意协助研究：你们可以更长时间地保留我的对话记录。我愿意接受后续回访，如果评估中有偏差我也会反馈，以帮助改进算法。',
+    'daten.consentCaption': '可选（可在开始访谈前勾选）',
+
+    'know.title': '开始前的重要须知',
+    'know.1':
+      '这不是医疗服务。不是心理治疗、不是医学诊疗、不是临床精神分析，也不是医疗诊断。它专为身心健康、对自己充满好奇并希望多了解自己的人设计。',
+    'know.2':
+      '如果你正面临影响身心健康的个人困扰，请寻求专业资质人员的帮助。本工具并非为此设计。',
+    'know.3':
+      '报告中的结论完全有可能是错的。这套算法务实而非学术——是我们凭诚意构建的，但并未经过科学证实。',
+    'know.4':
+      '报告的语气特意带有一点犀利与挑衅，旨在带来启发与趣味。即便它完全猜错，你内心的反驳与不服气本身也会让你更了解自己——那些让你感到刺耳的地方，往往最值得玩味。',
+    'know.5':
+      '匿名机制：系统仅保存访问令牌与你在下方填写的称呼。可选填的电子邮箱仅用于发送一次性的报告完成通知。',
+
+    'form.title': '现在开始',
+    'form.subtitle':
+      '设置你与 Sykobot 的私密对话——可选择支持语音听写的文字访谈，或安静的实时语音对话 (Live-Talk)。',
+    'field.name': '我该如何称呼你？',
+    'name.placeholder': '名字或昵称',
+    'name.hint':
+      '下次回来时输入完全相同的名字，对话就会从上次停下的地方继续。',
+    'name.missing': '请输入一个称呼。',
+    'field.age': '大致年龄',
+    'age.placeholder': '例如 34',
+    'age.missing': '请输入你的大致年龄（10 至 120 岁之间）。',
+    'field.gender': '性别',
+    'gender.placeholder': '按你自己的方式描述（可选）',
+    'field.language': '对话语言',
+    'field.konfrontation': '你希望评估报告有多坦率？',
+    'konf.sanft': '温和委婉',
+    'konf.mittel': '适度直接',
+    'konf.hart': '毫不留情',
+    'btn.start': '开始新的文字访谈',
+    'btn.startVoice': '以实时语音 (Live-Talk) 开始',
+    'btn.starting': '正在准备 …',
+
+    'interview.heading': 'SYKO 访谈',
+    'think.pause': '计算机正在思考关于你的事 …',
+    'fortschritt.aria': '已讲述的人生阶段',
+    'fortschritt.hint':
+      '这里显示你已经谈及的阶段。这不是任务清单——如果某个阶段你实在想不起什么，直接说一声，该阶段即视为完成。',
+    'abschnitt.geburt': '出生',
+    'abschnitt.kleinkind': '婴幼儿期',
+    'abschnitt.vorschule': '学龄前',
+    'abschnitt.schule': '学生时代',
+    'abschnitt.pubertaet': '青春期',
+    'abschnitt.eltern': '父母与家庭',
+    'btn.send': '发送',
+    'btn.pause': '暂停',
+    'btn.resume': '继续',
+    'btn.new': '新会话',
+    'btn.finishNow': '立即生成评估报告',
+    'btn.copy': '复制',
+    'btn.copied': '已复制！',
+    'btn.notify': '通知我',
+    'btn.notified': '已保存',
+    'input.placeholder': '输入或语音说出你的回答...',
+    'input.dictate':
+      '无需打字：点击输入框旁的麦克风按钮或使用手机键盘语音输入——发送前你可以随时修改文字。',
+    'email.placeholder': 'you@example.com',
+    'role.assistant': 'Sykobot',
+    'role.user': '你',
+    'msg.pending': 'Sykobot 正在输入 …',
+    'msg.sendError': '[发送失败 — 请重试]',
+
+    'report.title': '访谈已完成',
+    'report.intro':
+      '你的性格分析评估正在生成中。请保存以下私人链接——报告准备好后即可在此查阅：',
+    'report.notify': '可选：报告生成完毕后通过电子邮件通知我。',
+    'report.openLink': '打开报告',
+    'rs.none': '即将开始生成 …',
+    'rs.pending': '正在撰写分析报告 — 大约需要几分钟。',
+    'rs.ready': '已完成！打开你的链接即可阅读性格分析报告。',
+    'rs.failed': '生成报告时出现问题，请与我们联系。',
+    'report.pageTitle': '你的性格分析报告',
+    'report.notFound': '未找到该报告，或该报告已被移除。',
+    'report.toneLabel': '坦率程度',
+    'report.participantLabel': '访谈对象',
+
+    'auth.title': '受保护空间',
+    'auth.subtitle':
+      '登录或创建私人账户，以便在加密保护下进行对话并随时继续。',
+    'auth.tabLogin': '登录',
+    'auth.tabRegister': '创建账户',
+    'auth.displayName': '显示名称',
+    'auth.displayNamePlaceholder': '例如 Alex',
+    'auth.email': '电子邮箱',
+    'auth.emailPlaceholder': 'name@example.com',
+    'auth.password': '密码',
+    'auth.passwordPlaceholder': '至少 8 位字符',
+    'auth.submitLogin': '登录',
+    'auth.submitRegister': '创建私人账户',
+    'auth.submitting': '正在验证访问权限 …',
+    'auth.privacyTitle': '机密性与会话保护',
+    'auth.privacyBody':
+      '你的会话在服务器端签名并仅保留在内存中。麦克风与录音绝不会自动开启。',
+    'auth.guardLoading': '正在验证会话 …',
+    'auth.errorGeneric': '登录失败，请检查你的输入信息。',
+    'auth.orContinueWith': '或使用第三方账号继续',
+    'auth.continueGoogle': '通过 Google 继续',
+    'auth.continueLine': '通过 LINE 继续',
+    'auth.oauthConnecting': '正在连接 …',
+    'auth.popupBlocked': '浏览器拦截了登录窗口，请允许本站弹出窗口。',
+    'auth.oauthNotConfigured': '服务器尚未配置该登录方式。',
+
+    'workspace.tabInterview': '访谈',
+    'workspace.tabLiveTalk': '实时语音',
+    'workspace.tabPrivacy': '隐私与备份',
+    'workspace.activeSessions': '你的会话',
+    'workspace.noSessions': '尚未开始任何会话。',
+    'workspace.continueSession': '继续',
+    'workspace.statusActive': '进行中',
+    'workspace.statusPaused': '已暂停',
+    'workspace.statusCompleted': '已完成',
+
+    'dictation.start': '开始语音输入',
+    'dictation.stop': '停止语音输入',
+    'dictation.idle': '语音输入已就绪',
+    'dictation.listening': '正在倾听 … 请平静地对着麦克风说话',
+    'dictation.error': '麦克风或语音识别暂不可用——你随时可以直接打字输入。',
+    'dictation.denied': '麦克风权限被拒绝——请在浏览器中授权或直接打字。',
+    'dictation.unsupported': '当前浏览器不支持直接语音听写——文字输入完全正常可用。',
+    'dictation.interimLabel': '正在识别：',
+
+    'live.title': '与 Sykobot 实时语音 (Live-Talk)',
+    'live.subtitle':
+      '一场关于童年与青春的安静语音对话——与你的六个成长阶段实时同步。',
+    'live.consentTitle': '仅在你明确点击后才会启用麦克风',
+    'live.consentBody':
+      '在你点击“开始对话”之前，麦克风保持完全关闭。你可以随时静音、打断或结束对话。',
+    'live.state.disconnected': '未连接',
+    'live.state.ready': '已就绪',
+    'live.state.listening': '正在倾听…',
+    'live.state.thinking': '正在思考…',
+    'live.state.speaking': '正在回答…',
+    'live.state.error': '连接中断',
+    'live.btnStart': '开始对话',
+    'live.btnStop': '结束对话',
+    'live.btnMute': '静音',
+    'live.btnUnmute': '取消静音',
+    'live.btnInterrupt': '打断',
+    'live.btnSendTurn': '发送语音回答',
+    'live.mutedNote': '麦克风已静音',
+    'live.listeningHint':
+      '请按你自己的节奏平静讲述。讲完一段想法后，点击“发送语音回答”。',
+    'live.showTranscript': '显示对话记录',
+    'live.hideTranscript': '隐藏对话记录',
+    'live.fallbackTitle': '或者安静地用文字继续回答',
+    'live.needSessionTitle': '请先设置一场对话',
+    'live.needSessionBody':
+      '为了让 Sykobot 知道如何称呼你并记录你的人生阶段，请先填写称呼、年龄与语言。',
+    'live.goToSetup': '设置对话',
+    'live.switchToText': '切换到文字访谈',
+    'live.switchToVoice': '切换到实时语音 (Live-Talk)',
   },
 
   ar: {

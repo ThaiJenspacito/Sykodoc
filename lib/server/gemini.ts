@@ -5,13 +5,14 @@ import { GoogleGenAI } from '@google/genai';
  * Der API-Schlüssel wird ausschließlich serverseitig über `process.env.GEMINI_API_KEY`
  * gelesen und gelangt niemals in den Browser.
  */
-export function getGeminiClient(): GoogleGenAI {
+export function getGeminiClient(options?: { apiVersion?: string }): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY_MISSING');
   }
   return new GoogleGenAI({
     apiKey,
+    ...(options?.apiVersion ? { apiVersion: options.apiVersion } : {}),
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',

@@ -106,13 +106,17 @@ export function listUserSessions(userId: string): InterviewSession[] {
 
 export function findResumableSessionByName(
   userId: string,
-  name: string
+  name: string,
+  interviewLang?: string
 ): InterviewSession | null {
   const normalized = name.trim().toLowerCase();
   const candidates = listUserSessions(userId);
   return (
     candidates.find(
-      (s) => s.name.trim().toLowerCase() === normalized && s.status !== 'completed'
+      (s) =>
+        s.name.trim().toLowerCase() === normalized &&
+        s.status !== 'completed' &&
+        (!interviewLang || s.interviewLang === interviewLang)
     ) ?? null
   );
 }

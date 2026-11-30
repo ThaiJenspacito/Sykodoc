@@ -21,7 +21,7 @@ const deDictionary = {
 
   // Authentische Beta-Inhalte (interview.sikodoc.de)
   'intro.title': 'Teste die Charakteranalyse — kostenlos',
-  'intro.meta': 'Sykodoc · Sykobot · 13 Sprachen · Text & Live-Talk',
+  'intro.meta': 'Sykodoc · Sykobot · 14 Sprachen · Text & Live-Talk',
   'intro.sub':
     'Ein Gespräch über deine Kindheit und Jugend, und am Ende ein Report, bei dem du dich fragst: woher kennt mich der Computer?',
   'intro.jump': 'Direkt zum Start',
@@ -239,7 +239,7 @@ const enDictionary: Record<TranslationKey, string> = {
 
   // Authentic Beta Content (interview.sikodoc.de)
   'intro.title': 'Try the character analysis — free',
-  'intro.meta': 'Sykodoc · Sykobot · 13 Languages · Text & Live Talk',
+  'intro.meta': 'Sykodoc · Sykobot · 14 Languages · Text & Live Talk',
   'intro.sub':
     'A conversation about your childhood and youth, and at the end a report that leaves you asking: how does the computer know me?',
   'intro.jump': 'Straight to the start',

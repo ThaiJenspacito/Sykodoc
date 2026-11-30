@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveUiLocaleForInterview } from '@/lib/i18n/languages';
 import { requireAuthUser, verifyRealtimeToken } from '@/lib/server/auth';
 import {
   generateCharacterReport,
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       realtimeToken?: unknown;
       interviewToken?: unknown;
+      interviewLang?: unknown;
       audioBase64?: unknown;
       audioMimeType?: unknown;
       textFallback?: unknown;
@@ -55,6 +57,10 @@ export async function POST(req: NextRequest) {
     const session = getOwnedSession(interviewToken, user.id);
     if (!session) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+    }
+
+    if (typeof body.interviewLang === 'string' && body.interviewLang.trim()) {
+      session.interviewLang = resolveUiLocaleForInterview(body.interviewLang);
     }
 
     if (session.status === 'paused') {
@@ -138,7 +144,8 @@ export async function POST(req: NextRequest) {
         session.interviewLang,
         voiceProfile
       );
-    } catch {
+    } catch (ttsErr) {
+      console.error('[live-talk] synthesizeCalmSpeech failed:', ttsErr);
       // If TTS momentarily fails, still return transcript + text cleanly
       speech = null;
     }

@@ -30,6 +30,7 @@ import {
   JourneyProgressDashboard,
   type JourneySessionOption,
 } from '@/components/analytics/journey-progress-dashboard';
+import { ReadAloudButton } from '@/components/accessibility/read-aloud-button';
 
 interface SessionSummary {
   token: string;
@@ -49,7 +50,7 @@ interface SessionSummary {
 }
 
 function ProtectedWorkspaceContent() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { user, authFetch, activeSession, setActiveSession } = useAuth();
   const router = useRouter();
 
@@ -81,6 +82,38 @@ function ProtectedWorkspaceContent() {
       // Non-blocking refresh
     }
   }, [authFetch]);
+
+  // Synchronize active session language whenever the user switches the UI language
+  const activeToken = activeSession?.token ?? null;
+  const activeStatus = activeSession?.status ?? null;
+  const activeLang = activeSession?.interviewLang ?? null;
+
+  useEffect(() => {
+    if (!activeToken || activeStatus === 'completed' || !activeLang) return;
+    if (activeLang === locale) return;
+
+    let cancelled = false;
+    authFetch(`/api/sessions/${activeToken}/action`, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'set_language',
+        interviewLang: locale,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { session?: InterviewSession };
+        if (data.session && !cancelled) {
+          setActiveSession(data.session);
+          loadSessions();
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLang, activeStatus, activeToken, authFetch, loadSessions, locale, setActiveSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,6 +192,7 @@ function ProtectedWorkspaceContent() {
     // Optimistische Anzeige der Nutzernachricht
     const optimisticSession: InterviewSession = {
       ...activeSession,
+      interviewLang: locale,
       messages: [
         ...activeSession.messages,
         {
@@ -175,7 +209,11 @@ function ProtectedWorkspaceContent() {
     try {
       const res = await authFetch(`/api/sessions/${activeSession.token}/message`, {
         method: 'POST',
-        body: JSON.stringify({ text: messageText, via }),
+        body: JSON.stringify({
+          text: messageText,
+          via,
+          interviewLang: locale,
+        }),
       });
 
       const data = (await res.json()) as {
@@ -221,7 +259,7 @@ function ProtectedWorkspaceContent() {
   };
 
   const langMeta = activeSession
-    ? getInterviewLanguage(activeSession.interviewLang)
+    ? getInterviewLanguage(locale || activeSession.interviewLang)
     : null;
 
   return (
@@ -369,9 +407,24 @@ function ProtectedWorkspaceContent() {
             ) : section === 'privacy' ? (
               <div className="space-y-6">
                 <section className="glass-panel rounded-3xl p-6 sm:p-9 space-y-6">
-                  <h1 className="font-display text-3xl font-medium text-[#1c2422]">
-                    {t('daten.title')}
-                  </h1>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="font-display text-3xl font-medium text-[#1c2422]">
+                      {t('daten.title')}
+                    </h1>
+                    <ReadAloudButton
+                      id="workspace-privacy-info"
+                      text={[
+                        t('daten.title'),
+                        t('daten.1'),
+                        t('know.title'),
+                        t('know.1'),
+                        t('know.2'),
+                        t('know.5'),
+                      ].join('\n')}
+                      title={t('daten.title')}
+                      variant="compact"
+                    />
+                  </div>
                   <p className="text-base leading-relaxed text-[#1c2422]/90">
                     {t('daten.1')}
                   </p>
@@ -464,11 +517,24 @@ function ProtectedWorkspaceContent() {
                           msg.role === 'user' ? 'items-end' : 'items-start'
                         }`}
                       >
-                        <span className="text-xs font-medium text-[#54625e] px-1">
-                          {msg.role === 'assistant'
-                            ? t('role.assistant')
-                            : t('role.user')}
-                        </span>
+                        <div className="flex items-center gap-2 px-1">
+                          <span className="text-xs font-medium text-[#54625e]">
+                            {msg.role === 'assistant'
+                              ? t('role.assistant')
+                              : t('role.user')}
+                          </span>
+                          <ReadAloudButton
+                            id={`session-msg-${msg.id}`}
+                            text={msg.text}
+                            speechLang={langMeta?.bcp47}
+                            title={
+                              msg.role === 'assistant'
+                                ? t('role.assistant')
+                                : t('role.user')
+                            }
+                            variant="compact"
+                          />
+                        </div>
                         <div
                           className={`max-w-[90%] sm:max-w-[80%] rounded-2xl px-4 py-3 text-base leading-relaxed whitespace-pre-wrap ${
                             msg.role === 'assistant'

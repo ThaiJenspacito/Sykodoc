@@ -46,9 +46,45 @@ export interface JourneyMetricsSummary {
   textTurns: number;
 }
 
-function countWords(text: string): number {
+export function countWords(text: string): number {
   const trimmed = text.trim();
   if (!trimmed) return 0;
+
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    try {
+      const hasThai = /[\u0E00-\u0E7F]/.test(trimmed);
+      const hasCjk = /[\u4E00-\u9FFF]/.test(trimmed);
+      if (hasThai || hasCjk) {
+        const segLocale = hasThai ? 'th' : 'zh';
+        const segmenter = new Intl.Segmenter(segLocale, {
+          granularity: 'word',
+        });
+        let count = 0;
+        for (const part of segmenter.segment(trimmed)) {
+          if (part.isWordLike) count += 1;
+        }
+        if (count > 0) return count;
+      }
+    } catch {
+      // Fall through to heuristic below
+    }
+  }
+
+  // Fallback for scripts without spaces (Thai ~4 chars/word, Chinese ~1.6 chars/word)
+  const cjkChars = (trimmed.match(/[\u4E00-\u9FFF]/g) ?? []).length;
+  const thaiChars = (trimmed.match(/[\u0E00-\u0E7F]/g) ?? []).length;
+  if (cjkChars > 0 || thaiChars > 0) {
+    const remaining = trimmed
+      .replace(/[\u4E00-\u9FFF\u0E00-\u0E7F]+/g, ' ')
+      .trim();
+    const spaceWords = remaining ? remaining.split(/\s+/).length : 0;
+    return (
+      spaceWords +
+      Math.ceil(cjkChars / 1.6) +
+      Math.ceil(thaiChars / 4)
+    );
+  }
+
   return trimmed.split(/\s+/).length;
 }
 

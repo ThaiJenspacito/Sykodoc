@@ -7,7 +7,7 @@ import React, {
   useEffect,
   useState,
 } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import type { InterviewSession } from '@/lib/server/store';
 import { useLocale } from './locale-provider';
 
@@ -184,12 +184,18 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, token, authFetch } = useAuth();
   const { t } = useLocale();
   const router = useRouter();
+  const pathname = usePathname();
   const [verified, setVerified] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    const loginTarget =
+      pathname && pathname.startsWith('/') && pathname !== '/session'
+        ? `/login?next=${encodeURIComponent(pathname)}`
+        : '/login';
+
     if (!isAuthenticated || !token) {
-      router.replace('/login');
+      router.replace(loginTarget);
       return;
     }
 
@@ -199,17 +205,17 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
         if (res.ok) {
           setVerified(true);
         } else {
-          router.replace('/login');
+          router.replace(loginTarget);
         }
       })
       .catch(() => {
-        if (!cancelled) router.replace('/login');
+        if (!cancelled) router.replace(loginTarget);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, token, authFetch, router]);
+  }, [isAuthenticated, token, authFetch, router, pathname]);
 
   if (!isAuthenticated || !verified) {
     return (

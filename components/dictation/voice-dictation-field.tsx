@@ -57,15 +57,32 @@ interface VoiceDictationFieldProps {
   id?: string;
 }
 
+function appendDictatedText(
+  current: string,
+  incoming: string,
+  speechLang: string
+): string {
+  const trimmedIncoming = incoming.trim();
+  if (!trimmedIncoming) return current;
+  if (!current.length) return trimmedIncoming;
+
+  // Chinese does not use spaces between phrases; Thai uses spaces only between clauses
+  if (/^zh/i.test(speechLang)) {
+    return `${current}${trimmedIncoming}`;
+  }
+  const needsSpace = !/\s$/.test(current);
+  return `${current}${needsSpace ? ' ' : ''}${trimmedIncoming}`;
+}
+
 /**
  * Wiederverwendbare Client-Komponente für Spracheingabe (Dictation / Speech-to-Text)
  * an beliebigen Textfeldern.
  *
- * - Nutzt die Browser-Web-Speech-API (`SpeechRecognition` / `webkitSpeechRecognition`)
- *   exakt in der aktiven Gesprächssprache (`speechLang`, z. B. `de-DE`, `en-US`, `ar-SA`).
+ * - Nutzt primär die Browser-Web-Speech-API (`SpeechRecognition` / `webkitSpeechRecognition`)
+ *   exakt in der aktiven Gesprächssprache (`speechLang`, z. B. `de-DE`, `en-US`, `th-TH`, `zh-CN`, `ar-SA`).
+ * - Verfügt über einen automatischen MediaRecorder-Fallback auf `/api/transcribe` (Gemini 3.5 Transcribe),
+ *   falls der Browser keine direkte Web-Speech-Unterstützung für `th-TH` oder `zh-CN` besitzt.
  * - Startet niemals automatisch; erfordert immer einen expliziten Klick auf den Mikrofon-Button.
- * - Klare Zustände: `idle`, `listening`, `error`, `unsupported`.
- * - Normales Tippen bleibt zu jedem Zeitpunkt uneingeschränkt möglich.
  */
 export function VoiceDictationField({
   value,
@@ -87,6 +104,9 @@ export function VoiceDictationField({
   const [interimText, setInterimText] = useState<string>('');
 
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
   const valueRef = useRef(value);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -97,7 +117,13 @@ export function VoiceDictationField({
         SpeechRecognition?: SpeechRecognitionCtor;
         webkitSpeechRecognition?: SpeechRecognitionCtor;
       };
-      return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
+      const hasWebSpeech = Boolean(
+        w.SpeechRecognition || w.webkitSpeechRecognition
+      );
+      const hasMediaRecorder =
+        typeof MediaRecorder !== 'undefined' &&
+        Boolean(navigator.mediaDevices?.getUserMedia);
+      return hasWebSpeech || hasMediaRecorder;
     },
     () => true
   );
@@ -118,6 +144,26 @@ export function VoiceDictationField({
     el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
   }, [value]);
 
+  const stopMediaRecorderFallback = useCallback(() => {
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state !== 'inactive'
+    ) {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Ignore stop race
+      }
+    }
+    mediaRecorderRef.current = null;
+    if (mediaStreamRef.current) {
+      for (const track of mediaStreamRef.current.getTracks()) {
+        track.stop();
+      }
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
   // Sauber aufräumen bei Unmount oder Sprachwechsel
   useEffect(() => {
     return () => {
@@ -129,8 +175,9 @@ export function VoiceDictationField({
         }
         recognitionRef.current = null;
       }
+      stopMediaRecorderFallback();
     };
-  }, [speechLang]);
+  }, [speechLang, stopMediaRecorderFallback]);
 
   const stopDictation = useCallback(() => {
     if (recognitionRef.current) {
@@ -141,9 +188,135 @@ export function VoiceDictationField({
       }
       recognitionRef.current = null;
     }
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state !== 'inactive'
+    ) {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Ignore stop race
+      }
+      return;
+    }
+    stopMediaRecorderFallback();
     setInterimText('');
     setStatus((prev) => (prev === 'unsupported' ? 'unsupported' : 'idle'));
-  }, []);
+  }, [stopMediaRecorderFallback]);
+
+  const startServerTranscriptionFallback = useCallback(async () => {
+    if (
+      typeof MediaRecorder === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      setErrorDetail(t('dictation.error'));
+      setStatus('error');
+      return;
+    }
+
+    try {
+      setErrorDetail(null);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      mediaStreamRef.current = stream;
+      recordedChunksRef.current = [];
+
+      const candidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+      ];
+      let pickedMime = '';
+      for (const mime of candidates) {
+        if (MediaRecorder.isTypeSupported(mime)) {
+          pickedMime = mime;
+          break;
+        }
+      }
+
+      const recorder = pickedMime
+        ? new MediaRecorder(stream, { mimeType: pickedMime })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (ev: BlobEvent) => {
+        if (ev.data && ev.data.size > 0) {
+          recordedChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const chunks = recordedChunksRef.current;
+        recordedChunksRef.current = [];
+        const mimeType = recorder.mimeType || 'audio/webm';
+        stopMediaRecorderFallback();
+
+        const blob = new Blob(chunks, { type: mimeType });
+        if (blob.size < 350) {
+          setInterimText('');
+          setStatus('idle');
+          return;
+        }
+
+        setInterimText('…');
+        try {
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const res = typeof reader.result === 'string' ? reader.result : '';
+              const comma = res.indexOf(',');
+              resolve(comma >= 0 ? res.slice(comma + 1) : res);
+            };
+            reader.onerror = () => reject(new Error('Read error'));
+            reader.readAsDataURL(blob);
+          });
+
+          const response = await fetch('/api/transcribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              audioBase64: base64,
+              audioMimeType: mimeType,
+              lang: speechLang,
+            }),
+          });
+
+          const data = (await response.json()) as { transcript?: string };
+          if (response.ok && data.transcript?.trim()) {
+            const updated = appendDictatedText(
+              valueRef.current,
+              data.transcript,
+              speechLang
+            );
+            valueRef.current = updated;
+            onChange(updated, { usedDictation: true });
+          }
+          setInterimText('');
+          setStatus('idle');
+        } catch {
+          setInterimText('');
+          setErrorDetail(t('dictation.error'));
+          setStatus('error');
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(250);
+      setStatus('listening');
+    } catch (err) {
+      stopMediaRecorderFallback();
+      const isDenied =
+        err instanceof DOMException &&
+        (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+      setErrorDetail(isDenied ? t('dictation.denied') : t('dictation.error'));
+      setStatus('error');
+    }
+  }, [onChange, speechLang, stopMediaRecorderFallback, t]);
 
   const toggleDictation = useCallback(() => {
     if (disabled || effectiveStatus === 'unsupported') return;
@@ -159,7 +332,7 @@ export function VoiceDictationField({
     };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Ctor) {
-      setStatus('unsupported');
+      void startServerTranscriptionFallback();
       return;
     }
 
@@ -191,10 +364,11 @@ export function VoiceDictationField({
         setInterimText(interim.trim());
 
         if (finalTranscript.trim()) {
-          const current = valueRef.current;
-          const separator =
-            current.length > 0 && !/\s$/.test(current) ? ' ' : '';
-          const updated = `${current}${separator}${finalTranscript.trim()}`;
+          const updated = appendDictatedText(
+            valueRef.current,
+            finalTranscript,
+            speechLang
+          );
           valueRef.current = updated;
           onChange(updated, { usedDictation: true });
         }
@@ -203,14 +377,27 @@ export function VoiceDictationField({
       recognition.onerror = (event: BrowserSpeechRecognitionErrorEvent) => {
         setInterimText('');
         recognitionRef.current = null;
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        if (
+          event.error === 'not-allowed' ||
+          event.error === 'service-not-allowed'
+        ) {
           setErrorDetail(t('dictation.denied'));
-        } else if (event.error === 'no-speech' || event.error === 'aborted') {
+          setStatus('error');
+          return;
+        }
+        if (event.error === 'no-speech' || event.error === 'aborted') {
           setStatus('idle');
           return;
-        } else {
-          setErrorDetail(t('dictation.error'));
         }
+        if (
+          event.error === 'language-not-supported' ||
+          event.error === 'network'
+        ) {
+          // Seamless server fallback when local browser speech engine lacks Thai/Chinese
+          void startServerTranscriptionFallback();
+          return;
+        }
+        setErrorDetail(t('dictation.error'));
         setStatus('error');
       };
 
@@ -225,10 +412,17 @@ export function VoiceDictationField({
       recognitionRef.current = recognition;
       recognition.start();
     } catch {
-      setErrorDetail(t('dictation.error'));
-      setStatus('error');
+      void startServerTranscriptionFallback();
     }
-  }, [disabled, effectiveStatus, onChange, speechLang, stopDictation, t]);
+  }, [
+    disabled,
+    effectiveStatus,
+    onChange,
+    speechLang,
+    startServerTranscriptionFallback,
+    stopDictation,
+    t,
+  ]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && onSubmit) {
@@ -260,6 +454,7 @@ export function VoiceDictationField({
           id={id}
           rows={rows}
           dir={dir}
+          lang={speechLang}
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
